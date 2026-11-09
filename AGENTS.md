@@ -12,3 +12,9 @@ representative [performance benchmarks](docs/DEVELOPER_GUIDE.md#performance-meas
 Document behavior in the [user guide](docs/USER_GUIDE.md), architecture/build/tests
 in the developer guide, distribution workflows in the release guide, and future
 work or unverified gates in the [roadmap](docs/ROADMAP.md). Keep the README concise.
+
+Follow [.clang-format](.clang-format) and [.cmake-format.json](.cmake-format.json):
+four spaces, attached C++ braces, Qt pointer/reference placement, 100-column
+target. Do not sort includes or reflow comments contrary to the config. Format
+changed C++ and CMake files as described in
+[Code formatting](docs/DEVELOPER_GUIDE.md#code-formatting).

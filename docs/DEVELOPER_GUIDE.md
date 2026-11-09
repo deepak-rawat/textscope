@@ -77,6 +77,42 @@ flowchart LR
 | `TEXTSCOPE_SANITIZERS` | OFF | Address/undefined-behavior instrumentation |
 | `TEXTSCOPE_BUILD_FUZZER` | OFF | Clang libFuzzer filter-parser harness |
 
+### Code formatting
+
+[.clang-format](../.clang-format) uses LLVM, four spaces, a 100-column target,
+attached braces, and Qt pointer/reference placement (`const QString &name`).
+Access labels are flush with the class; namespaces are not indented; short
+control flow uses separate lines. Small accessors/lambdas may remain inline.
+Include order and comments are preserved.
+[.clang-format-ignore](../.clang-format-ignore) excludes build outputs.
+[.cmake-format.json](../.cmake-format.json) uses four spaces and a 100-column
+target for project CMake files and `.cmake.in`/`CMakeLists.txt.in` templates.
+
+The tree is fully formatted with clang-format 23.1.5 and cmake-format 0.6.13;
+use those versions for reproducible output. There is no formatter build target
+or CI check. Install the tools (macOS shown):
+
+```sh
+brew install llvm                  # clang-format at "$(brew --prefix llvm)/bin"
+pipx install cmakelang==0.6.13     # provides cmake-format
+```
+
+Format changed files, for example:
+
+```sh
+clang-format -i --style=file src/ui/logview.cpp src/ui/ui.hpp
+cmake-format -i CMakeLists.txt
+```
+
+Check or reformat the whole tree:
+
+```sh
+git ls-files '*.cpp' '*.hpp' '*.h' | xargs clang-format --dry-run --Werror --style=file
+git ls-files 'CMakeLists.txt' '*.cmake' '*.cmake.in' '*CMakeLists.txt.in' | xargs cmake-format --check
+```
+
+Replace `--dry-run --Werror` with `-i`, or `--check` with `-i`, to rewrite files.
+
 ## Architecture and ownership
 
 Arrows show dependency direction:
