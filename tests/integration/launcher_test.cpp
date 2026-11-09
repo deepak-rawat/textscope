@@ -24,7 +24,7 @@ class LauncherTest : public QObject {
     Q_OBJECT
 private slots:
     void helpAndVersion() {
-        for (const auto& argument : {"--help", "-h", "--version", "-v"}) {
+        for (const auto &argument : {"--help", "-h", "--version", "-v"}) {
             QProcess process;
             process.start(QString::fromUtf8(TEXTSCOPE_TEST_LAUNCHER), {argument});
             QVERIFY(process.waitForFinished(5000));
@@ -53,13 +53,15 @@ private slots:
             QFile application(temporary.filePath("textscope" + suffix));
             QVERIFY(application.open(QIODevice::WriteOnly));
             application.close();
-            QVERIFY(application.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+            QVERIFY(
+                application.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         }
         QProcess process;
         process.start(launcher, {"relative.log"});
         QVERIFY(process.waitForFinished(5000));
         QCOMPARE(process.exitCode(), 1);
-        QVERIFY(process.readAllStandardError().contains(invalid ? "cannot start" : "missing or not executable"));
+        QVERIFY(process.readAllStandardError().contains(invalid ? "cannot start"
+                                                                : "missing or not executable"));
     }
     void forwarding_data() {
         QTest::addColumn<QString>("layout");
@@ -76,7 +78,8 @@ private slots:
         const auto directory = temporary.filePath("working space");
         QVERIFY(QDir().mkpath(directory));
         const auto launcherDirectory = QString(QTest::currentDataTag()) == "installed-bundle"
-            ? temporary.filePath("textscope.app/Contents/MacOS") : temporary.filePath("bin");
+                                           ? temporary.filePath("textscope.app/Contents/MacOS")
+                                           : temporary.filePath("bin");
         QVERIFY(QDir().mkpath(launcherDirectory));
         auto launcher = QDir(launcherDirectory).filePath("tscope" + suffix);
         QVERIFY(QFile::copy(QString::fromUtf8(TEXTSCOPE_TEST_LAUNCHER), launcher));
@@ -90,32 +93,40 @@ private slots:
         const auto appDirectory = QDir(launcherDirectory).filePath(layout);
         QVERIFY(QDir().mkpath(appDirectory));
         QVERIFY(QFile::copy(QString::fromUtf8(TEXTSCOPE_TEST_LAUNCHER_FIXTURE),
-            QDir(appDirectory).filePath("textscope" + suffix)));
+                            QDir(appDirectory).filePath("textscope" + suffix)));
         const auto output = temporary.filePath("result.json");
         auto environment = QProcessEnvironment::systemEnvironment();
         environment.insert("TEXTSCOPE_LAUNCHER_OUTPUT", output);
-        const QStringList arguments{
-            "relative log.txt", "--filters", "filters file.tat", "--config", "settings.xml",
-            "--line", "12", "/Filters:legacy filter.tat", QString::fromUtf8("caf\xc3\xa9"),
-            QString::fromUtf8("cafe\xcc\x81"), "quote\"inside", "trailing\\", ""
-        };
+        const QStringList arguments{"relative log.txt",
+                                    "--filters",
+                                    "filters file.tat",
+                                    "--config",
+                                    "settings.xml",
+                                    "--line",
+                                    "12",
+                                    "/Filters:legacy filter.tat",
+                                    QString::fromUtf8("caf\xc3\xa9"),
+                                    QString::fromUtf8("cafe\xcc\x81"),
+                                    "quote\"inside",
+                                    "trailing\\",
+                                    ""};
         QProcess process;
         process.setProcessEnvironment(environment);
         process.setWorkingDirectory(directory);
 #ifdef Q_OS_MACOS
         // Feed original UTF-8 bytes to test normalization-free forwarding.
         std::vector<QByteArray> encoded{QFile::encodeName(launcher)};
-        for (const auto& argument : arguments)
+        for (const auto &argument : arguments)
             encoded.push_back(argument.toUtf8());
-        std::vector<char*> raw;
-        for (auto& argument : encoded)
+        std::vector<char *> raw;
+        for (auto &argument : encoded)
             raw.push_back(argument.data());
         raw.push_back(nullptr);
         std::vector<QByteArray> encodedEnvironment;
-        for (const auto& entry : environment.toStringList())
+        for (const auto &entry : environment.toStringList())
             encodedEnvironment.push_back(entry.toUtf8());
-        std::vector<char*> rawEnvironment;
-        for (auto& entry : encodedEnvironment)
+        std::vector<char *> rawEnvironment;
+        for (auto &entry : encodedEnvironment)
             rawEnvironment.push_back(entry.data());
         rawEnvironment.push_back(nullptr);
         process.setChildProcessModifier([&] {
@@ -136,7 +147,8 @@ private slots:
         const auto document = QJsonDocument::fromJson(result.readAll(), &error);
         QCOMPARE(error.error, QJsonParseError::NoError);
         const auto object = document.object();
-        QCOMPARE(QDir(object.value("cwd").toString()).canonicalPath(), QDir(directory).canonicalPath());
+        QCOMPARE(QDir(object.value("cwd").toString()).canonicalPath(),
+                 QDir(directory).canonicalPath());
         QCOMPARE(object.value("arguments").toArray(), QJsonArray::fromStringList(arguments));
     }
 };

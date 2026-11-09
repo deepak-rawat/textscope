@@ -35,34 +35,35 @@ struct Startup {
 class Session : public QObject {
     Q_OBJECT
 public:
-    explicit Session(const Startup& startup = {}, QObject* parent = nullptr);
+    explicit Session(const Startup &startup = {}, QObject *parent = nullptr);
     ~Session() override;
-    MainWindow* window() const;
+    MainWindow *window() const;
     std::shared_ptr<const Snapshot> document() const;
-    const Analysis& analysis() const;
-    const Markers& markers() const;
+    const Analysis &analysis() const;
+    const Markers &markers() const;
     bool busy() const;
-    void open(const QString& path);
-    void pasteText(const QString& text, bool confirm = true);
+    void open(const QString &path);
+    void pasteText(const QString &text, bool confirm = true);
 signals:
     void newWindowRequested();
     void previewAvailable();
+
 private:
-    void command(const QString& name);
+    void command(const QString &name);
     void chooseFile();
     void changeFilters();
     void refresh();
     void updateStatus();
-    void showError(const QString& message);
+    void showError(const QString &message);
     void applyPreferences();
     void editPreferences();
     void chooseEncoding();
-    void loadFilterFile(const QString& path, bool append);
+    void loadFilterFile(const QString &path, bool append);
     bool saveFilterFile(bool choosePath);
     bool confirmDirty();
     bool confirmReplacement();
     void editSelectedFilters();
-    void addFilter(const QString& pattern = {});
+    void addFilter(const QString &pattern = {});
     void copyFilters();
     void pasteFilters();
     void copyLines();
@@ -74,15 +75,15 @@ private:
     void runNextMarkerTask();
     void setLoading(bool loading);
     void cancelJobs();
-    void beginTask(const QString& activity);
+    void beginTask(const QString &activity);
     void endTask();
-    void afterLoad(std::shared_ptr<const Snapshot> snapshot, const QString& path);
-    void rememberHistory(const QString& pattern);
-    QAction* action(const QString& name) const;
+    void afterLoad(std::shared_ptr<const Snapshot> snapshot, const QString &path);
+    void rememberHistory(const QString &pattern);
+    QAction *action(const QString &name) const;
     std::vector<int> selectedFilters() const;
     FilterFile filterFile() const;
 
-    MainWindow* window_;
+    MainWindow *window_;
     QPointer<QFileDialog> openDialog_;
     QSettings settings_;
     Preferences preferences_;

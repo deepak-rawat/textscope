@@ -12,7 +12,7 @@
 #include <vector>
 #endif
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
 #ifdef Q_OS_MACOS
     QStringList arguments;
     for (int i = 1; i < argc; ++i)
@@ -30,7 +30,8 @@ int main(int argc, char** argv) {
         QTextStream(stdout)
             << "Usage: tscope [file] [--filters file.tat] [--config preferences.xml]\n"
                "              [--line N] [--clipboard] [--encoding NAME] [--direct]\n"
-               "Launch TextScope and return immediately. Relative paths use the current directory.\n"
+               "Launch TextScope and return immediately. Relative paths use the current "
+               "directory.\n"
                "  -h, --help       Print this help.\n"
                "  -v, --version    Print the application version.\n"
                "Legacy /Filters: /Config: /Line: /Clipboard aliases are forwarded unchanged.\n"
@@ -42,8 +43,9 @@ int main(int argc, char** argv) {
     const auto program = directory.filePath("textscope.exe");
 #elif defined(Q_OS_MACOS)
     const auto adjacent = directory.filePath("textscope");
-    const auto program = QFileInfo::exists(adjacent) ? adjacent
-        : directory.filePath("textscope.app/Contents/MacOS/textscope");
+    const auto program = QFileInfo::exists(adjacent)
+                             ? adjacent
+                             : directory.filePath("textscope.app/Contents/MacOS/textscope");
 #else
     const auto program = directory.filePath("textscope");
 #endif
@@ -55,7 +57,7 @@ int main(int argc, char** argv) {
 #ifdef Q_OS_MACOS
     // QProcess normalizes arguments as filenames on macOS; preserve original bytes.
     auto executable = QFile::encodeName(program);
-    std::vector<char*> forwarded{executable.data()};
+    std::vector<char *> forwarded{executable.data()};
     for (int i = 1; i < argc; ++i)
         forwarded.push_back(argv[i]);
     forwarded.push_back(nullptr);
@@ -68,15 +70,15 @@ int main(int argc, char** argv) {
     posix_spawn_file_actions_t actions;
     error = posix_spawn_file_actions_init(&actions);
     if (!error) {
-        error = posix_spawnattr_setflags(&attributes,
-            POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
+        error =
+            posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
         for (int descriptor = 0; descriptor < 3 && !error; ++descriptor)
             error = posix_spawn_file_actions_addopen(&actions, descriptor, "/dev/null",
-                descriptor == 0 ? O_RDONLY : O_WRONLY, 0);
+                                                     descriptor == 0 ? O_RDONLY : O_WRONLY, 0);
         if (!error) {
             pid_t child;
             error = posix_spawn(&child, executable.constData(), &actions, &attributes,
-                forwarded.data(), *_NSGetEnviron());
+                                forwarded.data(), *_NSGetEnviron());
         }
         posix_spawn_file_actions_destroy(&actions);
     }

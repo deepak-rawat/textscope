@@ -13,7 +13,8 @@ struct LineSet::Storage {
     LineId count = 0;
 };
 
-LineSet::LineSet() : storage_(std::make_shared<Storage>()) {}
+LineSet::LineSet() : storage_(std::make_shared<Storage>()) {
+}
 LineSet::LineSet(std::shared_ptr<const Storage> storage) : storage_(std::move(storage)) {
     if (!storage_)
         storage_ = std::make_shared<Storage>();
@@ -24,7 +25,9 @@ LineSet LineSet::all(LineId count) {
         builder.addRange(0, count - 1);
     return builder.finish();
 }
-LineId LineSet::count() const { return storage_->count; }
+LineId LineSet::count() const {
+    return storage_->count;
+}
 LineId LineSet::rankBefore(LineId line) const {
     auto lo = std::uint64_t(0), hi = storage_->ranges.size();
     while (lo < hi) {
@@ -84,7 +87,7 @@ std::optional<LineId> LineSet::next(LineId line, bool forward, bool wrap) const 
 std::size_t LineSet::residentBytes() const {
     return storage_->ranges.residentBytes() + sizeof(storage_);
 }
-void LineSet::forEachRange(const std::function<void(LineId, LineId)>& visitor) const {
+void LineSet::forEachRange(const std::function<void(LineId, LineId)> &visitor) const {
     std::array<std::pair<LineId, LineId>, 4096> block;
     for (std::uint64_t first = 0; first < rangeCount();) {
         const auto count = readRanges(first, block.data(), block.size());
@@ -93,19 +96,22 @@ void LineSet::forEachRange(const std::function<void(LineId, LineId)>& visitor) c
         first += count;
     }
 }
-std::uint64_t LineSet::rangeCount() const { return storage_->ranges.size(); }
+std::uint64_t LineSet::rangeCount() const {
+    return storage_->ranges.size();
+}
 std::pair<LineId, LineId> LineSet::rangeAt(std::uint64_t index) const {
     const auto range = storage_->ranges.get(index);
     return {range.first, range.last};
 }
-std::size_t LineSet::readRanges(std::uint64_t first,
-    std::pair<LineId, LineId>* target, std::size_t capacity) const {
+std::size_t LineSet::readRanges(std::uint64_t first, std::pair<LineId, LineId> *target,
+                                std::size_t capacity) const {
     if (!capacity || first >= rangeCount())
         return 0;
     if (!target)
         throw std::runtime_error("Missing range block buffer");
     std::array<Range, 4096> records;
-    const auto count = storage_->ranges.read(first, records.data(), std::min(capacity, records.size()));
+    const auto count =
+        storage_->ranges.read(first, records.data(), std::min(capacity, records.size()));
     for (std::size_t i = 0; i < count; ++i)
         target[i] = {records[i].first, records[i].last};
     return count;
@@ -121,8 +127,7 @@ struct LineSetBuilder::Impl {
         if (last && first < last->first)
             throw std::runtime_error("Line ranges must be added in sorted order");
         const auto maximum = std::numeric_limits<LineId>::max();
-        if (last && (first <= last->last ||
-            (last->last != maximum && first == last->last + 1))) {
+        if (last && (first <= last->last || (last->last != maximum && first == last->last + 1))) {
             if (end <= last->last)
                 return {};
             const auto additional = end - last->last;
@@ -140,18 +145,21 @@ struct LineSetBuilder::Impl {
         return previous;
     }
 };
-LineSetBuilder::LineSetBuilder(std::size_t budget) : impl_(std::make_unique<Impl>(budget)) {}
+LineSetBuilder::LineSetBuilder(std::size_t budget) : impl_(std::make_unique<Impl>(budget)) {
+}
 LineSetBuilder::~LineSetBuilder() = default;
-LineSetBuilder::LineSetBuilder(LineSetBuilder&&) noexcept = default;
-LineSetBuilder& LineSetBuilder::operator=(LineSetBuilder&&) noexcept = default;
-void LineSetBuilder::add(LineId line) { addRange(line, line); }
+LineSetBuilder::LineSetBuilder(LineSetBuilder &&) noexcept = default;
+LineSetBuilder &LineSetBuilder::operator=(LineSetBuilder &&) noexcept = default;
+void LineSetBuilder::add(LineId line) {
+    addRange(line, line);
+}
 void LineSetBuilder::addRange(LineId first, LineId last) {
     if (!impl_ || !impl_->storage)
         throw std::runtime_error("Line set builder already finished");
     if (auto previous = impl_->add(first, last))
         impl_->storage->ranges.append(*previous);
 }
-void LineSetBuilder::addRanges(const std::pair<LineId, LineId>* ranges, std::size_t count) {
+void LineSetBuilder::addRanges(const std::pair<LineId, LineId> *ranges, std::size_t count) {
     if (!impl_ || !impl_->storage)
         throw std::runtime_error("Line set builder already finished");
     if (count && !ranges)

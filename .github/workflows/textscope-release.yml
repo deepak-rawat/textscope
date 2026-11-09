@@ -41,7 +41,7 @@ jobs:
           git show-ref --verify "refs/tags/$TAG"
           sha=$(git rev-parse "refs/tags/$TAG^{commit}")
           git checkout --detach "$sha"
-          version=$(sed -nE 's/^project\(TextScope VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*$/\1/p' CMakeLists.txt)
+          version=$(sed -nE 's/^    VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
           if [[ "$TAG" != "textscope-v$version" ]]; then
             echo "::error::Tag $TAG does not match TextScope version $version"
             exit 1

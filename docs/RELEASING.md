@@ -153,7 +153,9 @@ ZIPs both use UCRT64 GCC, not MSVC/vcpkg.
 
 ## Draft releases and manual publication
 
-Update the version in `CMakeLists.txt`, commit and push, then run from the
+Update the version in `CMakeLists.txt` (the indented `    VERSION x.y.z` line of
+the multi-line `project()` call, which release scripts parse), commit and push,
+then run from the
 repository root:
 
 ```sh

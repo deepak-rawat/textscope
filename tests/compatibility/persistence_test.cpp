@@ -24,8 +24,7 @@ private slots:
         settings.setValue("font", saved);
         QCOMPARE(loadPreferences(settings).font, saved);
     }
-    void legacyAttributes()
-    {
+    void legacyAttributes() {
         const auto file = readFilters(R"xml(
 <TextAnalysisTool.NET version="2016-01-08" showOnlyFilteredLines="True" custom="retained">
 <filters>
@@ -43,17 +42,27 @@ private slots:
         QCOMPARE(restored.filters[0].extraAttributes["future"], QString("keep"));
         QCOMPARE(restored.filters[1].background, std::optional<QColor>(QColor("#abcdef")));
     }
-    void rejectsInvalid()
-    {
+    void rejectsInvalid() {
         QVERIFY_EXCEPTION_THROWN(readFilters("<foo/>"), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters><filter type=\"unknown\"/></filters></TextAnalysisTool.NET>"), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters><filter type=\"marked\" marker=\"9\"/></filters></TextAnalysisTool.NET>"), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters><filter type=\"matches_text\" enabled=\"maybe\"/></filters></TextAnalysisTool.NET>"), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters><filter type=\"matches_text\" regex=\"y\" text=\"[\"/></filters></TextAnalysisTool.NET>"), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters>"), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters><filter "
+                                             "type=\"unknown\"/></filters></TextAnalysisTool.NET>"),
+                                 std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(
+            readFilters("<TextAnalysisTool.NET><filters><filter type=\"marked\" "
+                        "marker=\"9\"/></filters></TextAnalysisTool.NET>"),
+            std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(
+            readFilters("<TextAnalysisTool.NET><filters><filter type=\"matches_text\" "
+                        "enabled=\"maybe\"/></filters></TextAnalysisTool.NET>"),
+            std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(
+            readFilters("<TextAnalysisTool.NET><filters><filter type=\"matches_text\" regex=\"y\" "
+                        "text=\"[\"/></filters></TextAnalysisTool.NET>"),
+            std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(readFilters("<TextAnalysisTool.NET><filters>"),
+                                 std::runtime_error);
     }
-    void savesTransactionally()
-    {
+    void savesTransactionally() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         FilterFile file;
@@ -63,11 +72,11 @@ private slots:
         const auto path = directory.filePath("filters.tat");
         saveFilters(path, file);
         QCOMPARE(loadFilters(path).filters[0].pattern, QString("test"));
-        QVERIFY_EXCEPTION_THROWN(saveFilters(directory.filePath("missing/filters.tat"), file), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(saveFilters(directory.filePath("missing/filters.tat"), file),
+                                 std::runtime_error);
         QCOMPARE(loadFilters(path).filters[0].pattern, QString("test"));
     }
-    void preferencesRoundTrip()
-    {
+    void preferencesRoundTrip() {
         Preferences p;
         p.font = QFont("monospace", 13);
         p.encoding = "GB18030";
@@ -92,13 +101,17 @@ private slots:
         QCOMPARE(legacy.encoding, p.encoding);
         QCOMPARE(legacy.zoom, p.zoom);
         QCOMPARE(legacy.tabWidth, p.tabWidth);
-        QVERIFY_EXCEPTION_THROWN(readPreferences("<TextAnalysisTool.NET/>", {}), std::runtime_error);
-        QVERIFY_EXCEPTION_THROWN(readPreferences("<TextScope><option name=\"TabSize\" value=\"0\"/></TextScope>", {}), std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(readPreferences("<TextAnalysisTool.NET/>", {}),
+                                 std::runtime_error);
+        QVERIFY_EXCEPTION_THROWN(
+            readPreferences("<TextScope><option name=\"TabSize\" value=\"0\"/></TextScope>", {}),
+            std::runtime_error);
         QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-            readPreferences("<TextScope><option name=\"DefaultEncodingName\" value=\"not-a-codec\"/></TextScope>", {}));
+                                 readPreferences("<TextScope><option name=\"DefaultEncodingName\" "
+                                                 "value=\"not-a-codec\"/></TextScope>",
+                                                 {}));
     }
-    void migratesLegacySettings()
-    {
+    void migratesLegacySettings() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const auto path = directory.filePath("textscope.ini");
@@ -111,7 +124,8 @@ private slots:
         migrateLegacySettings(settings, legacy);
         QSettings restored(path, QSettings::IniFormat);
         QCOMPARE(restored.value("zoom").toInt(), 150);
-        QCOMPARE(restored.value("patternHistory").toStringList(), QStringList({"ERROR", "WARNING"}));
+        QCOMPARE(restored.value("patternHistory").toStringList(),
+                 QStringList({"ERROR", "WARNING"}));
         QCOMPARE(restored.value("layout/geometry").toByteArray(), QByteArray("saved geometry"));
         settings.setValue("zoom", 125);
         legacy.setValue("newLegacyKey", true);
@@ -120,8 +134,7 @@ private slots:
         QVERIFY(!settings.contains("newLegacyKey"));
         QCOMPARE(legacy.value("zoom").toInt(), 150);
     }
-    void rejectsInvalidLegacySettings()
-    {
+    void rejectsInvalidLegacySettings() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
         const auto path = directory.filePath("legacy.ini");

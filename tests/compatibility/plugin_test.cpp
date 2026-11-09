@@ -8,8 +8,7 @@ using namespace textscope;
 class PluginTest : public QObject {
     Q_OBJECT
 private slots:
-    void nativeStreamingParser()
-    {
+    void nativeStreamingParser() {
 #ifdef TEXTSCOPE_TEST_PLUGIN_DIRECTORY
         Plugins plugins;
         plugins.discover(QString::fromUtf8(TEXTSCOPE_TEST_PLUGIN_DIRECTORY));

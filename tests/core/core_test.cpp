@@ -14,14 +14,14 @@ using namespace textscope;
 class CoreTest : public QObject {
     Q_OBJECT
 private:
-    static Filter text(const QString& pattern, bool excluding = false) {
+    static Filter text(const QString &pattern, bool excluding = false) {
         Filter result;
         result.pattern = pattern;
         result.excluding = excluding;
         return result;
     }
-    static std::shared_ptr<const Snapshot> bytes(const QByteArray& data,
-        const OpenOptions& options = {}) {
+    static std::shared_ptr<const Snapshot> bytes(const QByteArray &data,
+                                                 const OpenOptions &options = {}) {
         QTemporaryFile file(QStringLiteral(".textscope-test-XXXXXX"));
         if (!file.open() || file.write(data) != data.size() || !file.flush())
             throw std::runtime_error("Cannot create test input");
@@ -51,7 +51,7 @@ private slots:
         QCOMPARE(boundary->line(0, 17), QString(17, QLatin1Char('a')));
         QCOMPARE(boundary->line(1), QString::fromUtf8("α😀"));
         std::vector<QString> streamed;
-        boundary->forEachLine([&](LineId, const QString& line) { streamed.push_back(line); });
+        boundary->forEachLine([&](LineId, const QString &line) { streamed.push_back(line); });
         QCOMPARE(streamed.size(), std::size_t(2));
         QCOMPARE(streamed[0].size(), qsizetype(256 * 1024 - 1));
         QCOMPARE(streamed[1], boundary->line(1));
@@ -61,9 +61,10 @@ private slots:
     }
     void codecs() {
         const auto content = QString::fromUtf8("Älpha\r\n日本\r😀\nlast");
-        for (const QByteArray codecName : {QByteArray("UTF-8"), QByteArray("UTF-16LE"),
-             QByteArray("UTF-16BE"), QByteArray("UTF-32LE"), QByteArray("UTF-32BE")}) {
-            auto* codec = QTextCodec::codecForName(codecName);
+        for (const QByteArray codecName :
+             {QByteArray("UTF-8"), QByteArray("UTF-16LE"), QByteArray("UTF-16BE"),
+              QByteArray("UTF-32LE"), QByteArray("UTF-32BE")}) {
+            auto *codec = QTextCodec::codecForName(codecName);
             QVERIFY(codec);
             auto data = codec->fromUnicode(content);
             OpenOptions options;
@@ -75,7 +76,8 @@ private slots:
             QCOMPARE(snapshot->line(0), QString::fromUtf8("Älpha"));
             QCOMPARE(snapshot->line(1), QString::fromUtf8("日本"));
             QCOMPARE(snapshot->line(2), QString::fromUtf8("😀"));
-            QCOMPARE(analyze(snapshot, {text(QString::fromUtf8("日本"))}, {}).accepted.count(), LineId(1));
+            QCOMPARE(analyze(snapshot, {text(QString::fromUtf8("日本"))}, {}).accepted.count(),
+                     LineId(1));
         }
         OpenOptions legacy;
         legacy.encoding = "windows-1252";
@@ -83,7 +85,7 @@ private slots:
         QCOMPARE(snapshot->line(0), QString::fromUtf8("café"));
         QCOMPARE(snapshot->line(1), QString::fromUtf8("€"));
         legacy.encoding = "Shift-JIS";
-        auto* codec = QTextCodec::codecForName(legacy.encoding);
+        auto *codec = QTextCodec::codecForName(legacy.encoding);
         auto sjis = bytes(codec->fromUnicode(QString::fromUtf8("日本\n東京")), legacy);
         QCOMPARE(sjis->line(1), QString::fromUtf8("東京"));
         legacy.encoding = "ISO-2022-JP";
@@ -91,7 +93,8 @@ private slots:
         auto stateful = bytes(statefulData, legacy);
         QCOMPARE(stateful->line(0), QString::fromUtf8("日本"));
         QCOMPARE(stateful->line(1), QString::fromUtf8("東京"));
-        QCOMPARE(analyze(stateful, {text(QString::fromUtf8("東京"))}, {}).accepted.count(), LineId(1));
+        QCOMPARE(analyze(stateful, {text(QString::fromUtf8("東京"))}, {}).accepted.count(),
+                 LineId(1));
         legacy.direct = true;
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, bytes(statefulData, legacy));
         legacy.direct = false;
@@ -101,19 +104,24 @@ private slots:
     void malformedAndHugeLimits() {
         auto malformed = bytes(QByteArray::fromHex("61c3"));
         QCOMPARE(malformed->line(0), QStringLiteral("a") + QChar::ReplacementCharacter);
-        QCOMPARE(analyze(malformed, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(), LineId(1));
+        QCOMPARE(
+            analyze(malformed, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(),
+            LineId(1));
         auto tail = bytes(QByteArray::fromHex("c3"));
         QCOMPARE(tail->lineCount(), LineId(1));
-        QCOMPARE(analyze(tail, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(), LineId(1));
+        QCOMPARE(analyze(tail, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(),
+                 LineId(1));
         QCOMPARE(malformed->line(0, std::numeric_limits<qsizetype>::max()), malformed->line(0));
         OpenOptions options;
         options.encoding = "UTF-16LE";
         auto odd = bytes(QByteArray::fromHex("610001"), options);
         QCOMPARE(odd->line(0), QStringLiteral("a") + QChar::ReplacementCharacter);
-        QCOMPARE(analyze(odd, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(), LineId(1));
+        QCOMPARE(analyze(odd, {text(QString(QChar::ReplacementCharacter))}, {}).accepted.count(),
+                 LineId(1));
     }
     void unicodeAndCache() {
-        auto snapshot = Snapshot::fromText(QString::fromUtf8("CAFÉ\ncafé\nΣσς\nStraße\nascii ERROR\n"));
+        auto snapshot =
+            Snapshot::fromText(QString::fromUtf8("CAFÉ\ncafé\nΣσς\nStraße\nascii ERROR\n"));
         std::vector<Filter> filters{text(QString::fromUtf8("café")), text(QString::fromUtf8("σ")),
                                     text(QStringLiteral("error"))};
         auto result = analyze(snapshot, filters, {});
@@ -143,7 +151,7 @@ private slots:
     }
     void literalBytePath() {
         const auto content = QString(256 * 1024 - 1, QLatin1Char('a')) +
-            QString::fromUtf8("\r\nASCII ERROR\rerrOR ö\nſS\nlast ERROR");
+                             QString::fromUtf8("\r\nASCII ERROR\rerrOR ö\nſS\nlast ERROR");
         auto snapshot = Snapshot::fromText(content);
         QVERIFY(snapshot->hasUtf8Storage());
         std::vector<Filter> literals{text(QStringLiteral("error")), text(QStringLiteral("s")),
@@ -166,9 +174,8 @@ private slots:
         literals[0].pattern = QStringLiteral("ERROR");
         QCOMPARE(analyze(snapshot, {literals[0]}, {}).matches[0].count(), LineId(2));
         std::vector<QByteArray> streamed;
-        snapshot->forEachUtf8Line([&](LineId, QByteArrayView line) {
-            streamed.emplace_back(line.data(), line.size());
-        });
+        snapshot->forEachUtf8Line(
+            [&](LineId, QByteArrayView line) { streamed.emplace_back(line.data(), line.size()); });
         QCOMPARE(streamed.size(), std::size_t(snapshot->lineCount()));
         for (std::size_t i = 0; i < streamed.size(); ++i)
             QCOMPARE(QString::fromUtf8(streamed[i]), snapshot->line(i));
@@ -196,7 +203,8 @@ private slots:
 #endif
         QVERIFY(QFile::remove(path));
         QCOMPARE(snapshot->line(1), QStringLiteral("second"));
-        QCOMPARE(analyze(snapshot, {text(QStringLiteral("original"))}, {}).accepted.count(), LineId(1));
+        QCOMPARE(analyze(snapshot, {text(QStringLiteral("original"))}, {}).accepted.count(),
+                 LineId(1));
 #ifndef Q_OS_WIN
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, direct->verifyUnchanged());
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, direct->line(0));
@@ -332,7 +340,8 @@ private slots:
         QCOMPARE(partial.at(3), LineId(9));
     }
     void filterLogicAndMarkers() {
-        auto snapshot = Snapshot::fromText(QStringLiteral("apple\nbanana\nboth apple banana\nnone\n"));
+        auto snapshot =
+            Snapshot::fromText(QStringLiteral("apple\nbanana\nboth apple banana\nnone\n"));
         auto apple = text(QStringLiteral("apple"));
         auto banana = text(QStringLiteral("banana"));
         QCOMPARE(analyze(snapshot, {}, {}).accepted.count(), LineId(4));
@@ -369,7 +378,7 @@ private slots:
             std::vector<Filter> filters(5);
             std::vector<LineSet> sets;
             bool includes = false;
-            for (auto& filter : filters) {
+            for (auto &filter : filters) {
                 filter.enabled = random() % 3 != 0;
                 filter.excluding = random() % 2 != 0;
                 includes |= filter.enabled && !filter.excluding;
@@ -386,8 +395,10 @@ private slots:
                 for (std::size_t i = 0; i < filters.size(); ++i) {
                     if (!filters[i].enabled || !sets[i].contains(line))
                         continue;
-                    if (filters[i].excluding) exclude = true;
-                    else include = true;
+                    if (filters[i].excluding)
+                        exclude = true;
+                    else
+                        include = true;
                 }
                 QCOMPARE(result.contains(line), include && !exclude);
                 expectedCount += include && !exclude;
@@ -414,15 +425,18 @@ private slots:
         try {
             analyze(snapshot, {filter}, {}, {}, cancel);
             QFAIL("Expected cancellation");
-        } catch (const std::runtime_error& error) {
+        } catch (const std::runtime_error &error) {
             QCOMPARE(QByteArray(error.what()), QByteArray("Cancelled"));
         }
-        QVERIFY_THROWS_EXCEPTION(std::runtime_error, Snapshot::fromText(QStringLiteral("text"), cancel));
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                                 Snapshot::fromText(QStringLiteral("text"), cancel));
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, compose(10, {}, {}, cancel));
         cancel->store(false);
         auto large = bytes(QByteArray(512 * 1024, 'x'));
-        QVERIFY_THROWS_EXCEPTION(std::runtime_error, analyze(large, {text(QStringLiteral("missing"))}, {}, {}, cancel,
-            [&](std::uint64_t, std::uint64_t) { cancel->store(true); }));
+        QVERIFY_THROWS_EXCEPTION(
+            std::runtime_error,
+            analyze(large, {text(QStringLiteral("missing"))}, {}, {}, cancel,
+                    [&](std::uint64_t, std::uint64_t) { cancel->store(true); }));
     }
     void regexCalloutCancellation_data() {
         QTest::addColumn<bool>("jit");
@@ -437,8 +451,8 @@ private slots:
         int error = 0;
         PCRE2_SIZE offset = 0;
         const std::unique_ptr<pcre2_code, decltype(&pcre2_code_free)> code(
-            pcre2_compile(reinterpret_cast<PCRE2_SPTR>(pattern.utf16()),
-                PCRE2_SIZE(pattern.size()), PCRE2_AUTO_CALLOUT, &error, &offset, nullptr),
+            pcre2_compile(reinterpret_cast<PCRE2_SPTR>(pattern.utf16()), PCRE2_SIZE(pattern.size()),
+                          PCRE2_AUTO_CALLOUT, &error, &offset, nullptr),
             &pcre2_code_free);
         QVERIFY(code);
         if (jit) {
@@ -454,13 +468,18 @@ private slots:
             pcre2_match_data_create_from_pattern(code.get(), nullptr), &pcre2_match_data_free);
         QVERIFY(context);
         QVERIFY(data);
-        QCOMPARE(pcre2_set_callout(context.get(), [](pcre2_callout_block* block, void* state) {
-            static_cast<CancelFlag*>(state)->get()->store(true);
-            return detail::cancellationCallout(block, state);
-        }, &cancel), 0);
+        QCOMPARE(pcre2_set_callout(
+                     context.get(),
+                     [](pcre2_callout_block *block, void *state) {
+                         static_cast<CancelFlag *>(state)->get()->store(true);
+                         return detail::cancellationCallout(block, state);
+                     },
+                     &cancel),
+                 0);
         const auto subject = QStringLiteral("aaa");
         QCOMPARE(pcre2_match(code.get(), reinterpret_cast<PCRE2_SPTR>(subject.utf16()),
-            PCRE2_SIZE(subject.size()), 0, 0, data.get(), context.get()), PCRE2_ERROR_CALLOUT);
+                             PCRE2_SIZE(subject.size()), 0, 0, data.get(), context.get()),
+                 PCRE2_ERROR_CALLOUT);
         QVERIFY(cancel->load());
         cancel->store(false);
         auto filter = text(pattern);
@@ -471,7 +490,7 @@ private slots:
         try {
             predicate.matches(subject, true);
             QFAIL("Expected cancellation");
-        } catch (const std::runtime_error& exception) {
+        } catch (const std::runtime_error &exception) {
             QCOMPARE(QByteArray(exception.what()), QByteArray("Cancelled"));
         }
     }

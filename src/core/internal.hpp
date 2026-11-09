@@ -11,12 +11,12 @@
 
 namespace textscope::detail {
 
-inline void checkCancelled(const CancelFlag& flag) {
+inline void checkCancelled(const CancelFlag &flag) {
     if (flag && flag->load(std::memory_order_relaxed))
         throw std::runtime_error("Cancelled");
 }
 
-inline void fail(const QString& message) {
+inline void fail(const QString &message) {
     throw std::runtime_error(message.toUtf8().constData());
 }
 
@@ -28,14 +28,13 @@ inline qint64 fileOffset(std::uint64_t offset) {
 
 inline std::unique_ptr<QTemporaryFile> temporaryFile() {
     // QTemporaryFile owns an open, private file and removes it on destruction.
-    auto file = std::make_unique<QTemporaryFile>(
-        QStringLiteral(".textscope-XXXXXX"));
+    auto file = std::make_unique<QTemporaryFile>(QStringLiteral(".textscope-XXXXXX"));
     if (!file->open())
         fail(QStringLiteral("Cannot create snapshot storage: ") + file->errorString());
     return file;
 }
 
-inline void writeAll(QFile& file, const char* data, qint64 size) {
+inline void writeAll(QFile &file, const char *data, qint64 size) {
     while (size) {
         const qint64 written = file.write(data, size);
         if (written <= 0)
@@ -46,20 +45,20 @@ inline void writeAll(QFile& file, const char* data, qint64 size) {
 }
 
 // Fixed-width records permit binary search on disk without resident page tables.
-template<class T> class Records {
+template <class T> class Records {
 public:
     explicit Records(std::size_t budget) : budget_(budget) {}
-    void append(const T& value) {
+    void append(const T &value) {
         if (count_ >= std::uint64_t(std::numeric_limits<qint64>::max()) / sizeof(T))
             throw std::runtime_error("Record storage size overflow");
-        if (!file_ && (data_.size() >= budget_ / sizeof(T) ||
-            (data_.size() == data_.capacity() &&
-             data_.capacity() > budget_ / sizeof(T) / 2)))
+        if (!file_ &&
+            (data_.size() >= budget_ / sizeof(T) ||
+             (data_.size() == data_.capacity() && data_.capacity() > budget_ / sizeof(T) / 2)))
             spill();
         if (file_) {
             if (writeBuffer_.isEmpty())
                 writeBuffer_.reserve(64 * 1024);
-            writeBuffer_.append(reinterpret_cast<const char*>(&value), sizeof(T));
+            writeBuffer_.append(reinterpret_cast<const char *>(&value), sizeof(T));
             cacheStart_ = std::numeric_limits<std::uint64_t>::max();
         } else {
             data_.push_back(value);
@@ -91,7 +90,7 @@ public:
         std::memcpy(&value, cache_.constData() + (index - start) * sizeof(T), sizeof(T));
         return value;
     }
-    std::size_t read(std::uint64_t first, T* target, std::size_t capacity) const {
+    std::size_t read(std::uint64_t first, T *target, std::size_t capacity) const {
         if (first >= count_ || !capacity)
             return 0;
         const auto count = std::size_t(std::min<std::uint64_t>(capacity, count_ - first));
@@ -103,7 +102,7 @@ public:
         flushPending();
         if (!file_->seek(fileOffset(first * sizeof(T))))
             fail(file_->errorString());
-        auto* bytes = reinterpret_cast<char*>(target);
+        auto *bytes = reinterpret_cast<char *>(target);
         qint64 remaining = qint64(count * sizeof(T));
         while (remaining) {
             const auto read = file_->read(bytes, remaining);
@@ -114,7 +113,7 @@ public:
         }
         return count;
     }
-    void appendMany(const T* values, std::size_t count) {
+    void appendMany(const T *values, std::size_t count) {
         if (!count)
             return;
         if (count > std::uint64_t(std::numeric_limits<qint64>::max()) / sizeof(T) - count_)
@@ -124,18 +123,18 @@ public:
         if (!file_) {
             if (data_.capacity() < data_.size() + count)
                 data_.reserve(std::max(data_.size() + count,
-                    std::min(budget_ / sizeof(T), data_.capacity() * 2)));
+                                       std::min(budget_ / sizeof(T), data_.capacity() * 2)));
             data_.insert(data_.end(), values, values + count);
         } else {
             flushPending();
             if (!file_->seek(fileOffset(count_ * sizeof(T))))
                 fail(file_->errorString());
-            writeAll(*file_, reinterpret_cast<const char*>(values), qint64(count * sizeof(T)));
+            writeAll(*file_, reinterpret_cast<const char *>(values), qint64(count * sizeof(T)));
         }
         count_ += count;
         cacheStart_ = std::numeric_limits<std::uint64_t>::max();
     }
-    void replaceLast(const T& value) {
+    void replaceLast(const T &value) {
         if (!count_)
             throw std::runtime_error("Empty record storage");
         if (!file_) {
@@ -144,7 +143,7 @@ public:
             flushPending();
             if (!file_->seek(fileOffset((count_ - 1) * sizeof(T))))
                 fail(file_->errorString());
-            writeAll(*file_, reinterpret_cast<const char*>(&value), sizeof(T));
+            writeAll(*file_, reinterpret_cast<const char *>(&value), sizeof(T));
             cacheStart_ = std::numeric_limits<std::uint64_t>::max();
         }
     }
@@ -156,9 +155,10 @@ public:
     }
     std::size_t residentBytes() const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return sizeof(*this) + data_.capacity() * sizeof(T) +
-            std::size_t(cache_.capacity()) + std::size_t(writeBuffer_.capacity());
+        return sizeof(*this) + data_.capacity() * sizeof(T) + std::size_t(cache_.capacity()) +
+               std::size_t(writeBuffer_.capacity());
     }
+
 private:
     void flushPending() const {
         if (writeBuffer_.isEmpty())
@@ -171,7 +171,7 @@ private:
     }
     void spill() {
         file_ = temporaryFile();
-        writeAll(*file_, reinterpret_cast<const char*>(data_.data()),
+        writeAll(*file_, reinterpret_cast<const char *>(data_.data()),
                  qint64(data_.size() * sizeof(T)));
         std::vector<T>().swap(data_);
     }

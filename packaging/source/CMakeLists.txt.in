@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
-project(TextScopeSource VERSION @VERSION@ LANGUAGES NONE)
+project(
+    TextScopeSource
+    VERSION @VERSION@
+    LANGUAGES NONE
+)
 set(CPACK_PACKAGE_NAME textscope)
 set(CPACK_PACKAGE_VERSION "@VERSION@")
 set(CPACK_SOURCE_GENERATOR TGZ)

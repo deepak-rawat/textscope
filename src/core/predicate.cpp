@@ -2,7 +2,7 @@
 #include <QDataStream>
 
 namespace textscope {
-QString predicateKey(const Filter& filter) {
+QString predicateKey(const Filter &filter) {
     QByteArray bytes;
     QDataStream stream(&bytes, QIODevice::WriteOnly);
     stream.setVersion(QDataStream::Qt_6_0);
@@ -13,7 +13,7 @@ QString predicateKey(const Filter& filter) {
         stream << filter.pattern << filter.caseSensitive << filter.regularExpression;
     return QString::fromLatin1(bytes.toBase64());
 }
-void validateFilter(const Filter& filter) {
+void validateFilter(const Filter &filter) {
     detail::Predicate predicate(filter);
 }
 }
@@ -23,12 +23,15 @@ namespace {
 QString errorText(int error) {
     std::array<PCRE2_UCHAR, 256> buffer{};
     const auto size = pcre2_get_error_message(error, buffer.data(), buffer.size());
-    return size >= 0 ? QString::fromUtf16(reinterpret_cast<const char16_t*>(buffer.data()), size)
+    return size >= 0 ? QString::fromUtf16(reinterpret_cast<const char16_t *>(buffer.data()), size)
                      : QString::number(error);
 }
-unsigned lower(unsigned c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; }
+unsigned lower(unsigned c) {
+    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
 }
-Predicate::Predicate(const Filter& filter, const CancelFlag& cancel) : filter_(filter), cancel_(cancel) {
+}
+Predicate::Predicate(const Filter &filter, const CancelFlag &cancel)
+    : filter_(filter), cancel_(cancel) {
     checkCancelled(cancel_);
     if (filter.kind == Filter::Kind::Marker) {
         if (filter.marker < 0 || filter.marker >= 8)
@@ -49,12 +52,14 @@ Predicate::Predicate(const Filter& filter, const CancelFlag& cancel) : filter_(f
     }
     int error = 0;
     PCRE2_SIZE offset = 0;
-    const auto options = PCRE2_UTF | PCRE2_UCP | PCRE2_AUTO_CALLOUT |
-        (filter.caseSensitive ? 0u : PCRE2_CASELESS);
+    const auto options =
+        PCRE2_UTF | PCRE2_UCP | PCRE2_AUTO_CALLOUT | (filter.caseSensitive ? 0u : PCRE2_CASELESS);
     code_ = pcre2_compile(reinterpret_cast<PCRE2_SPTR>(filter.pattern.utf16()),
-        PCRE2_SIZE(filter.pattern.size()), options, &error, &offset, nullptr);
+                          PCRE2_SIZE(filter.pattern.size()), options, &error, &offset, nullptr);
     if (!code_)
-        fail(QStringLiteral("Regex error at UTF-16 offset %1: %2").arg(qulonglong(offset)).arg(errorText(error)));
+        fail(QStringLiteral("Regex error at UTF-16 offset %1: %2")
+                 .arg(qulonglong(offset))
+                 .arg(errorText(error)));
     try {
         data_ = pcre2_match_data_create_from_pattern(code_, nullptr);
         context_ = pcre2_match_context_create(nullptr);
@@ -84,12 +89,14 @@ void Predicate::release() {
     pcre2_match_data_free(data_);
     pcre2_code_free(code_);
 }
-Predicate::~Predicate() { release(); }
-bool Predicate::matches(const QString& text, bool ascii) {
+Predicate::~Predicate() {
+    release();
+}
+bool Predicate::matches(const QString &text, bool ascii) {
     checkCancelled(cancel_);
     if (filter_.regularExpression) {
         const auto result = pcre2_match(code_, reinterpret_cast<PCRE2_SPTR>(text.utf16()),
-            PCRE2_SIZE(text.size()), 0, 0, data_, context_);
+                                        PCRE2_SIZE(text.size()), 0, 0, data_, context_);
         checkCancelled(cancel_);
         if (result == PCRE2_ERROR_NOMATCH)
             return false;
@@ -100,14 +107,15 @@ bool Predicate::matches(const QString& text, bool ascii) {
     if (filter_.pattern.isEmpty())
         return true;
     if (filter_.caseSensitive || !ascii || asciiPattern_.isEmpty())
-        return text.contains(filter_.pattern, filter_.caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive);
+        return text.contains(filter_.pattern,
+                             filter_.caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive);
     const auto length = asciiPattern_.size();
     qsizetype end = length - 1;
     qsizetype checked = 0;
     while (end < text.size()) {
         qsizetype j = length - 1;
         while (j >= 0 && lower(text[end - (length - 1 - j)].unicode()) ==
-               static_cast<unsigned char>(asciiPattern_[j])) {
+                             static_cast<unsigned char>(asciiPattern_[j])) {
             if ((j & 65535) == 0)
                 checkCancelled(cancel_);
             --j;
@@ -135,7 +143,7 @@ bool Predicate::matchesUtf8(QByteArrayView text, bool ascii, bool folded) {
     while (end < text.size()) {
         qsizetype j = length - 1;
         while (j >= 0 && lower(static_cast<unsigned char>(text[end - (length - 1 - j)])) ==
-               static_cast<unsigned char>(asciiPattern_[j])) {
+                             static_cast<unsigned char>(asciiPattern_[j])) {
             if ((j & 65535) == 0)
                 checkCancelled(cancel_);
             --j;

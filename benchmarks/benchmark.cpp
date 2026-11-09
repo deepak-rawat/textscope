@@ -21,7 +21,8 @@ std::uint64_t processPeakRss() {
     PROCESS_MEMORY_COUNTERS usage{};
     if (!GetProcessMemoryInfo(GetCurrentProcess(), &usage, sizeof(usage)))
         throw std::runtime_error(QString("Cannot read process memory (Windows error %1)")
-            .arg(GetLastError()).toStdString());
+                                     .arg(GetLastError())
+                                     .toStdString());
     return std::uint64_t(usage.PeakWorkingSetSize);
 #else
     struct rusage usage{};
@@ -36,16 +37,28 @@ std::uint64_t processPeakRss() {
 }
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
     QCoreApplication application(argc, argv);
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("TextScope immutable snapshot and scan benchmark"));
+    parser.setApplicationDescription(
+        QStringLiteral("TextScope immutable snapshot and scan benchmark"));
     parser.addHelpOption();
-    parser.addOption({QStringLiteral("generate-mib"), QStringLiteral("Generate an owned input of this many MiB (default 64)."), QStringLiteral("size")});
-    parser.addOption({QStringLiteral("file"), QStringLiteral("Read an existing input file without modifying it."), QStringLiteral("path")});
-    parser.addOption({QStringLiteral("budget-mib"), QStringLiteral("Snapshot RAM budget in MiB (default 32)."), QStringLiteral("size"), QStringLiteral("32")});
-    parser.addOption({QStringLiteral("literal-case-sensitive"), QStringLiteral("Use case-sensitive ASCII matching for the isolated literal scan only.")});
-    parser.addOption({QStringLiteral("direct"), QStringLiteral("Benchmark explicitly direct buffered access instead of an immutable capture.")});
+    parser.addOption({QStringLiteral("generate-mib"),
+                      QStringLiteral("Generate an owned input of this many MiB (default 64)."),
+                      QStringLiteral("size")});
+    parser.addOption({QStringLiteral("file"),
+                      QStringLiteral("Read an existing input file without modifying it."),
+                      QStringLiteral("path")});
+    parser.addOption({QStringLiteral("budget-mib"),
+                      QStringLiteral("Snapshot RAM budget in MiB (default 32)."),
+                      QStringLiteral("size"), QStringLiteral("32")});
+    parser.addOption(
+        {QStringLiteral("literal-case-sensitive"),
+         QStringLiteral("Use case-sensitive ASCII matching for the isolated literal scan only.")});
+    parser.addOption(
+        {QStringLiteral("direct"),
+         QStringLiteral(
+             "Benchmark explicitly direct buffered access instead of an immutable capture.")});
     parser.process(application);
     try {
         if (parser.isSet(QStringLiteral("file")) && parser.isSet(QStringLiteral("generate-mib")))
@@ -58,20 +71,21 @@ int main(int argc, char** argv) {
         QString path = parser.value(QStringLiteral("file"));
         if (path.isEmpty()) {
             const auto requested = parser.isSet(QStringLiteral("generate-mib"))
-                ? parser.value(QStringLiteral("generate-mib")) : QStringLiteral("64");
+                                       ? parser.value(QStringLiteral("generate-mib"))
+                                       : QStringLiteral("64");
             const auto mib = requested.toULongLong(&valid);
             if (!valid || mib > qulonglong(std::numeric_limits<qint64>::max()) / (1024 * 1024))
                 throw std::runtime_error("Invalid generated size");
             if (!generated.open())
                 throw std::runtime_error("Cannot create benchmark input in the working directory");
-            const QByteArray row =
-                "2026-01-01 INFO user=123 request completed\r\n"
-                "2026-01-01 ERROR user=42 request failed\n"
-                "2026-01-01 WARNING user=7 retry scheduled\r";
+            const QByteArray row = "2026-01-01 INFO user=123 request completed\r\n"
+                                   "2026-01-01 ERROR user=42 request failed\n"
+                                   "2026-01-01 WARNING user=7 retry scheduled\r";
             const auto chunk = row.repeated(8192);
             qulonglong remaining = mib * 1024 * 1024;
             while (remaining) {
-                const auto amount = qint64(std::min<qulonglong>(remaining, qulonglong(chunk.size())));
+                const auto amount =
+                    qint64(std::min<qulonglong>(remaining, qulonglong(chunk.size())));
                 if (generated.write(chunk.constData(), amount) != amount)
                     throw std::runtime_error("Cannot write generated input");
                 remaining -= qulonglong(amount);
@@ -110,7 +124,7 @@ int main(int argc, char** argv) {
         const auto scanNs = clock.nsecsElapsed();
         std::vector<std::optional<textscope::LineSet>> cached;
         std::size_t matchBytes = 0;
-        for (const auto& match : scan.matches) {
+        for (const auto &match : scan.matches) {
             cached.emplace_back(match);
             matchBytes += match.residentBytes();
         }
@@ -139,12 +153,11 @@ int main(int argc, char** argv) {
             {QStringLiteral("lineIndexBytes"), double(snapshot->indexBytes())},
             {QStringLiteral("matchResidentBytes"), double(matchBytes)},
             {QStringLiteral("acceptedResidentBytes"), double(scan.accepted.residentBytes())},
-            {QStringLiteral("processPeakRssBytes"), double(peakRss)}
-        };
+            {QStringLiteral("processPeakRssBytes"), double(peakRss)}};
         const auto json = QJsonDocument(output).toJson(QJsonDocument::Compact);
         std::puts(json.constData());
         return 0;
-    } catch (const std::exception& error) {
+    } catch (const std::exception &error) {
         std::fprintf(stderr, "%s\n", error.what());
         return 1;
     }

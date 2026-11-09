@@ -27,8 +27,7 @@ class AppTest : public QObject {
     Q_OBJECT
     QTemporaryDir settingsDirectory_;
 private slots:
-    void initTestCase()
-    {
+    void initTestCase() {
         if (!qEnvironmentVariableIsSet("TEXTSCOPE_TEST_NATIVE_DIALOG"))
             QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
         QCoreApplication::setOrganizationName("TextScopeTests");
@@ -37,8 +36,7 @@ private slots:
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory_.path());
         QApplication::setWindowIcon(QIcon(":/icons/textscope.png"));
     }
-    void applicationIcon()
-    {
+    void applicationIcon() {
         const QImage image(":/icons/textscope.png");
         QVERIFY(!image.isNull());
         QCOMPARE(image.size(), QSize(512, 512));
@@ -54,7 +52,8 @@ private slots:
             QCOMPARE(pixmap.size(), QSize(size, size));
         }
 #ifdef Q_OS_MACOS
-        const auto executableDirectory = QFileInfo(QString::fromUtf8(TEXTSCOPE_TEST_EXECUTABLE)).absolutePath();
+        const auto executableDirectory =
+            QFileInfo(QString::fromUtf8(TEXTSCOPE_TEST_EXECUTABLE)).absolutePath();
         const QDir contents(executableDirectory + "/..");
         QFile icon(contents.filePath("Resources/textscope.icns"));
         QVERIFY(icon.open(QIODevice::ReadOnly));
@@ -66,15 +65,18 @@ private slots:
         int lowercaseNames = 0;
         while (!xml.atEnd()) {
             xml.readNext();
-            if (!xml.isStartElement() || xml.name() != u"key") continue;
+            if (!xml.isStartElement() || xml.name() != u"key")
+                continue;
             const auto key = xml.readElementText();
-            if (key == "CFBundleExecutable" || key == "CFBundleName" || key == "CFBundleDisplayName") {
+            if (key == "CFBundleExecutable" || key == "CFBundleName" ||
+                key == "CFBundleDisplayName") {
                 QVERIFY(xml.readNextStartElement());
                 QCOMPARE(xml.readElementText(), QString("textscope"));
                 ++lowercaseNames;
                 continue;
             }
-            if (key != "CFBundleIconFile") continue;
+            if (key != "CFBundleIconFile")
+                continue;
             QVERIFY(xml.readNextStartElement());
             QCOMPARE(xml.readElementText(), QString("textscope.icns"));
             foundIcon = true;
@@ -84,8 +86,7 @@ private slots:
         QCOMPARE(lowercaseNames, 3);
 #endif
     }
-    void documentWorkflow()
-    {
+    void documentWorkflow() {
         QTemporaryDir directory;
         const auto input = directory.filePath("sample.log");
         writeFileAtomically(input, "INFO ready\nERROR failed\nINFO done\n");
@@ -112,13 +113,13 @@ private slots:
             QTest::qWait(100);
             QVERIFY(session.window()->grab().save(screenshot));
         }
-        auto* filtered = session.window()->findChild<QAction*>("filtered-only");
+        auto *filtered = session.window()->findChild<QAction *>("filtered-only");
         QVERIFY(filtered);
         filtered->trigger();
         QVERIFY(session.window()->logView()->filteredOnly());
         session.window()->logView()->selectAll();
         QCOMPARE(session.window()->logView()->selection().count(), LineId(1));
-        session.window()->findChild<QAction*>("copy")->trigger();
+        session.window()->findChild<QAction *>("copy")->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);
         QCOMPARE(QApplication::clipboard()->text(), QString("ERROR failed"));
         QVERIFY(QApplication::clipboard()->mimeData()->html().contains("#ff0000"));
@@ -134,8 +135,7 @@ private slots:
         QVERIFY(session.markers()[0].contains(1));
         QVERIFY(session.markers()[1].contains(1));
     }
-    void documentationPreview()
-    {
+    void documentationPreview() {
         Session session;
         session.pasteText(
             "2026-11-01 09:14:00 INFO  gateway    Starting service on port 8080\n"
@@ -158,7 +158,8 @@ private slots:
             "2026-11-01 09:14:12 INFO  api        Response 422 in 4 ms request_id=9c31\n"
             "2026-11-01 09:14:13 INFO  worker     Export job=1042 completed (20000 rows)\n"
             "2026-11-01 09:14:14 INFO  metrics    Active requests=3 queue_depth=0\n"
-            "2026-11-01 09:14:15 INFO  gateway    Ready for incoming requests\n", false);
+            "2026-11-01 09:14:15 INFO  gateway    Ready for incoming requests\n",
+            false);
         QTRY_VERIFY_WITH_TIMEOUT(session.document() != nullptr && !session.busy(), 10000);
         Filter errors;
         errors.id = "errors";
@@ -180,10 +181,10 @@ private slots:
         request.background = QColor("#e4f0ff");
         FilterFile filters;
         filters.filters = {errors, warnings, request};
-        auto* data = new QMimeData;
+        auto *data = new QMimeData;
         data->setData("application/x-textscope-filters", writeFilters(filters));
         QApplication::clipboard()->setMimeData(data);
-        session.window()->findChild<QAction*>("paste-filters")->trigger();
+        session.window()->findChild<QAction *>("paste-filters")->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);
         QCOMPARE(session.document()->lineCount(), LineId(21));
         QCOMPARE(session.analysis().accepted.count(), LineId(6));
@@ -206,57 +207,53 @@ private slots:
             QVERIFY(session.window()->grab().save(screenshot));
         }
     }
-    void commandLineBranding()
-    {
+    void commandLineBranding() {
         QCOMPARE(QFileInfo(QString::fromUtf8(TEXTSCOPE_TEST_EXECUTABLE)).completeBaseName(),
-            QString("textscope"));
+                 QString("textscope"));
         QProcess process;
         process.start(QString::fromUtf8(TEXTSCOPE_TEST_EXECUTABLE), {"--version"});
         QVERIFY(process.waitForFinished());
         QCOMPARE(process.exitStatus(), QProcess::NormalExit);
         QCOMPARE(process.exitCode(), 0);
         QCOMPARE(process.readAllStandardOutput().replace("\r\n", "\n"),
-            QByteArray("TextScope " TEXTSCOPE_VERSION "\n"));
+                 QByteArray("TextScope " TEXTSCOPE_VERSION "\n"));
         process.start(QString::fromUtf8(TEXTSCOPE_TEST_EXECUTABLE), {"--help"});
         QVERIFY(process.waitForFinished());
         QCOMPARE(process.exitStatus(), QProcess::NormalExit);
         QCOMPARE(process.exitCode(), 0);
         QVERIFY(process.readAllStandardOutput().startsWith("Usage: textscope "));
     }
-    void filterClipboardCompatibility_data()
-    {
+    void filterClipboardCompatibility_data() {
         QTest::addColumn<QString>("mime");
         QTest::newRow("textscope") << QString("application/x-textscope-filters");
         QTest::newRow("legacy") << QString("application/x-tat-filters");
         QTest::newRow("original") << QString("TEXTANALYSISTOOL.NET_FILTERS");
     }
-    void filterClipboardCompatibility()
-    {
+    void filterClipboardCompatibility() {
         QFETCH(QString, mime);
         Session session;
         FilterFile filters;
         Filter filter;
         filter.pattern = "ERROR";
         filters.filters.push_back(filter);
-        auto* data = new QMimeData;
+        auto *data = new QMimeData;
         data->setData(mime, writeFilters(filters));
         QApplication::clipboard()->setMimeData(data);
-        session.window()->findChild<QAction*>("paste-filters")->trigger();
+        session.window()->findChild<QAction *>("paste-filters")->trigger();
         QCOMPARE(session.window()->filterModel()->filters().size(), std::size_t(1));
         QCOMPARE(session.window()->filterModel()->filters()[0].pattern, QString("ERROR"));
         session.window()->filterView()->selectRow(0);
-        session.window()->findChild<QAction*>("copy-filters")->trigger();
-        const auto* copied = QApplication::clipboard()->mimeData();
+        session.window()->findChild<QAction *>("copy-filters")->trigger();
+        const auto *copied = QApplication::clipboard()->mimeData();
         QVERIFY(copied->hasFormat("application/x-textscope-filters"));
         QVERIFY(copied->hasFormat("application/x-tat-filters"));
         QCOMPARE(readFilters(copied->data("application/x-textscope-filters")).filters[0].pattern,
-            QString("ERROR"));
+                 QString("ERROR"));
     }
-    void moveFiltersChangesPriorityAndMarksDirty()
-    {
+    void moveFiltersChangesPriorityAndMarksDirty() {
         QTemporaryDir directory;
         FilterFile file;
-        for (const auto* pattern : {"a", "b", "c", "d"}) {
+        for (const auto *pattern : {"a", "b", "c", "d"}) {
             Filter filter;
             filter.pattern = pattern;
             file.filters.push_back(filter);
@@ -265,22 +262,23 @@ private slots:
         startup.filters = {directory.filePath("order.tat")};
         saveFilters(startup.filters.front(), file);
         Session session(startup);
-        auto* window = session.window();
+        auto *window = session.window();
         QTRY_COMPARE(window->filterModel()->filters().size(), std::size_t(4));
         QVERIFY(!window->windowTitle().contains(" *"));
-        auto* table = window->filterView();
-        auto* up = window->findChild<QAction*>("move-filter-up");
-        auto* down = window->findChild<QAction*>("move-filter-down");
+        auto *table = window->filterView();
+        auto *up = window->findChild<QAction *>("move-filter-up");
+        auto *down = window->findChild<QAction *>("move-filter-down");
         QVERIFY(up && down);
         table->selectRow(0);
         QVERIFY(!up->isEnabled());
         QVERIFY(down->isEnabled());
         table->selectionModel()->select(window->filterModel()->index(2, 0),
-            QItemSelectionModel::Select | QItemSelectionModel::Rows);
+                                        QItemSelectionModel::Select | QItemSelectionModel::Rows);
         down->trigger();
         const auto patterns = [window] {
             QStringList result;
-            for (const auto& filter : window->filterModel()->filters()) result.append(filter.pattern);
+            for (const auto &filter : window->filterModel()->filters())
+                result.append(filter.pattern);
             return result;
         };
         QCOMPARE(patterns(), QStringList({"b", "a", "d", "c"}));
@@ -293,8 +291,7 @@ private slots:
         QCOMPARE(patterns(), QStringList({"a", "c", "b", "d"}));
         QVERIFY(!up->isEnabled());
     }
-    void newerLoadWins()
-    {
+    void newerLoadWins() {
         QTemporaryDir directory;
         const auto first = directory.filePath("first.log");
         const auto second = directory.filePath("second.log");
@@ -307,8 +304,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);
         QCOMPARE(session.document()->line(0), QString("new document"));
     }
-    void emptyAndClipboard()
-    {
+    void emptyAndClipboard() {
         Session session;
         session.pasteText("", false);
         QTRY_VERIFY_WITH_TIMEOUT(session.document() != nullptr, 10000);
@@ -318,40 +314,37 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);
         QCOMPARE(session.document()->lineCount(), LineId(2));
     }
-    void closeWhileLoading()
-    {
+    void closeWhileLoading() {
         QTemporaryDir directory;
         const auto path = directory.filePath("closing.log");
         writeFileAtomically(path, QByteArray(8 * 1024 * 1024, 'x'));
-        auto* session = new Session;
+        auto *session = new Session;
         QPointer<Session> guard(session);
         session->open(path);
         session->window()->close();
         QTRY_VERIFY_WITH_TIMEOUT(guard.isNull(), 10000);
         QVERIFY(QThreadPool::globalInstance()->waitForDone(10000));
     }
-    void zoomSynchronization()
-    {
+    void zoomSynchronization() {
         Session session;
         session.window()->logView()->setZoom(125);
         QCOMPARE(session.window()->logView()->zoom(), 125);
-        session.window()->findChild<QAction*>("zoom-in")->trigger();
+        session.window()->findChild<QAction *>("zoom-in")->trigger();
         QCOMPARE(session.window()->logView()->zoom(), 135);
-        session.window()->findChild<QAction*>("zoom-reset")->trigger();
+        session.window()->findChild<QAction *>("zoom-reset")->trigger();
         QCOMPARE(session.window()->logView()->zoom(), 100);
     }
-    void platformCommandModifier()
-    {
+    void platformCommandModifier() {
         QCOMPARE(Qt::KeyboardModifiers(commandModifier()),
-            QKeySequence(QKeySequence::Copy)[0].keyboardModifiers());
+                 QKeySequence(QKeySequence::Copy)[0].keyboardModifiers());
     }
     void openMenuLoadsSelectedFile() {
         QTemporaryDir directory;
         const auto path = directory.filePath("file chosen from menu.log");
         writeFileAtomically(path, "opened from File menu\nsecond line\n");
         Session session;
-        session.window()->findChild<QAction*>("open")->trigger();
-        auto* dialog = session.window()->findChild<QFileDialog*>("openFileDialog");
+        session.window()->findChild<QAction *>("open")->trigger();
+        auto *dialog = session.window()->findChild<QFileDialog *>("openFileDialog");
         QVERIFY(dialog);
         QCOMPARE(dialog->fileMode(), QFileDialog::ExistingFile);
         QVERIFY(dialog->isVisible());
@@ -361,8 +354,8 @@ private slots:
         QCOMPARE(session.document()->line(0), QString("opened from File menu"));
         QCOMPARE(session.document()->lineCount(), LineId(2));
         QTest::qWait(10);
-        session.window()->findChild<QAction*>("open")->trigger();
-        dialog = session.window()->findChild<QFileDialog*>("openFileDialog");
+        session.window()->findChild<QAction *>("open")->trigger();
+        dialog = session.window()->findChild<QFileDialog *>("openFileDialog");
         QVERIFY(dialog);
         dialog->reject();
         QCOMPARE(session.document()->line(0), QString("opened from File menu"));
@@ -375,18 +368,18 @@ private slots:
         session.window()->logView()->setFocus();
         QTest::qWait(10);
         QTimer::singleShot(0, [] {
-            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
             QVERIFY(dialog);
             QCOMPARE(dialog->windowTitle(), QString("Add Filter"));
-            dialog->findChild<QComboBox*>("filterPattern")->setEditText("first");
-            dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
+            dialog->findChild<QComboBox *>("filterPattern")->setEditText("first");
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
         });
         QTest::keyClick(session.window()->logView(), Qt::Key_N, commandModifier());
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);
         QCOMPARE(session.window()->filterModel()->rowCount(), 1);
         QCOMPARE(session.analysis().accepted.count(), LineId(1));
         const auto first = session.window()->filterModel()->index(0, 0);
-        auto* table = session.window()->filterView();
+        auto *table = session.window()->filterView();
         const auto rect = table->visualRect(first);
         QTest::mouseClick(table->viewport(), Qt::LeftButton, {}, QPoint(10, rect.center().y()));
         QTRY_VERIFY_WITH_TIMEOUT(!session.busy(), 10000);

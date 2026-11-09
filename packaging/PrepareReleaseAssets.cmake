@@ -6,20 +6,32 @@ if(NOT DEFINED RELEASE_TAG)
     message(FATAL_ERROR "Set RELEASE_TAG to the release tag")
 endif()
 if(EXISTS "${OUTPUT}")
-    file(GLOB existing "${OUTPUT}/*" "${OUTPUT}/.[!.]*")
+    file(
+        GLOB
+        existing
+        "${OUTPUT}/*"
+        "${OUTPUT}/.[!.]*"
+    )
     if(existing)
         message(FATAL_ERROR "Release asset output must be empty: ${OUTPUT}")
     endif()
 endif()
 
 set(source "${ARTIFACTS}/textscope-source-recipes")
-file(GLOB assets LIST_DIRECTORIES FALSE
+file(
+    GLOB assets
+    LIST_DIRECTORIES FALSE
     "${source}/textscope-${VERSION}-source.tar.gz"
     "${ARTIFACTS}/textscope-standalone-ubuntu-24.04/${RELEASE_TAG}-Linux-X64.tar.gz"
     "${ARTIFACTS}/textscope-standalone-macos-latest/${RELEASE_TAG}-macOS-*.dmg"
-    "${ARTIFACTS}/textscope-standalone-ucrt64/${RELEASE_TAG}-Windows-UCRT64-X64.zip")
+    "${ARTIFACTS}/textscope-standalone-ucrt64/${RELEASE_TAG}-Windows-UCRT64-X64.zip"
+)
 list(LENGTH assets count)
-if(NOT count EQUAL 4)
+if(NOT
+   count
+   EQUAL
+   4
+)
     message(FATAL_ERROR "Expected source, Linux, macOS and Windows assets; found: ${assets}")
 endif()
 
@@ -36,11 +48,17 @@ foreach(recipe homebrew/Formula/textscope.rb arch/PKGBUILD msys2/PKGBUILD)
     configure_file("${source}/${recipe}" "${work}/${recipe}" COPYONLY)
 endforeach()
 set(recipes "${OUTPUT}/textscope-${VERSION}-recipes.tar.gz")
-execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf "${recipes}" --format=gnutar
-    homebrew arch msys2 WORKING_DIRECTORY "${work}" COMMAND_ERROR_IS_FATAL ANY)
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E tar czf "${recipes}" --format=gnutar homebrew arch msys2
+    WORKING_DIRECTORY "${work}" COMMAND_ERROR_IS_FATAL ANY
+)
 release_checksum("${recipes}")
 file(REMOVE_RECURSE "${work}")
-file(GLOB files LIST_DIRECTORIES FALSE "${OUTPUT}/*")
+file(
+    GLOB files
+    LIST_DIRECTORIES FALSE
+    "${OUTPUT}/*"
+)
 set(manifest "")
 foreach(path IN LISTS files)
     file(SHA256 "${path}" hash)
@@ -48,4 +66,6 @@ foreach(path IN LISTS files)
     string(APPEND manifest "${hash}  ${name}\n")
 endforeach()
 file(WRITE "${OUTPUT}/SHA256SUMS" "${manifest}")
-message(STATUS "Release assets assembled in ${OUTPUT}; verify packages manually before publication.")
+message(
+    STATUS "Release assets assembled in ${OUTPUT}; verify packages manually before publication."
+)

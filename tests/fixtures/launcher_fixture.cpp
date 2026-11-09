@@ -6,7 +6,7 @@
 #include <QJsonObject>
 #include <QThread>
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
 #ifdef Q_OS_MACOS
     QStringList arguments;
     for (int i = 1; i < argc; ++i)
@@ -23,9 +23,10 @@ int main(int argc, char** argv) {
     QFile file(output);
     if (!file.open(QIODevice::WriteOnly))
         return 3;
-    const auto data = QJsonDocument(QJsonObject{
-        {"cwd", QDir::currentPath()}, {"arguments", QJsonArray::fromStringList(arguments)}
-    }).toJson();
+    const auto data =
+        QJsonDocument(QJsonObject{{"cwd", QDir::currentPath()},
+                                  {"arguments", QJsonArray::fromStringList(arguments)}})
+            .toJson();
     if (file.write(data) != data.size() || !file.flush())
         return 4;
     file.close();

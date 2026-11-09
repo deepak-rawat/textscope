@@ -12,11 +12,11 @@ class ParserPlugin {
 public:
     virtual ~ParserPlugin() = default;
     virtual QString name() const = 0;
-    virtual bool accepts(const QString& path, const QByteArray& prefix) const = 0;
-    virtual void parse(QIODevice& input, QIODevice& utf8Output,
-        const std::atomic_bool& cancelled) const = 0;
+    virtual bool accepts(const QString &path, const QByteArray &prefix) const = 0;
+    virtual void parse(QIODevice &input, QIODevice &utf8Output,
+                       const std::atomic_bool &cancelled) const = 0;
     virtual bool configurable() const { return false; }
-    virtual void configure(QWidget*) {}
+    virtual void configure(QWidget *) {}
 };
 }
 

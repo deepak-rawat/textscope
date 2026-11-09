@@ -12,13 +12,11 @@
 
 namespace textscope {
 namespace {
-[[noreturn]] void fail(const QString& message)
-{
+[[noreturn]] void fail(const QString &message) {
     throw std::runtime_error(message.toStdString());
 }
 
-bool boolean(const QString& value)
-{
+bool boolean(const QString &value) {
     const auto v = value.toLower();
     if (v == "y" || v == "true" || v == "1")
         return true;
@@ -27,8 +25,7 @@ bool boolean(const QString& value)
     fail("Invalid boolean: " + value);
 }
 
-int integer(const QString& value, int minimum, int maximum)
-{
+int integer(const QString &value, int minimum, int maximum) {
     bool ok = false;
     const int result = value.toInt(&ok);
     if (!ok || result < minimum || result > maximum)
@@ -36,8 +33,7 @@ int integer(const QString& value, int minimum, int maximum)
     return result;
 }
 
-QColor color(QString value)
-{
+QColor color(QString value) {
     if (!value.startsWith('#') && (value.size() == 6 || value.size() == 8))
         value.prepend('#');
     const QColor result(value);
@@ -46,24 +42,24 @@ QColor color(QString value)
     return result;
 }
 
-void checkXml(QXmlStreamReader& xml)
-{
+void checkXml(QXmlStreamReader &xml) {
     if (xml.hasError())
         fail(QString("XML line %1: %2").arg(xml.lineNumber()).arg(xml.errorString()));
 }
 
-QString yesNo(bool value) { return value ? "y" : "n"; }
+QString yesNo(bool value) {
+    return value ? "y" : "n";
+}
 }
 
-FilterFile readFilters(const QByteArray& bytes)
-{
+FilterFile readFilters(const QByteArray &bytes) {
     if (bytes.size() > 16 * 1024 * 1024)
         fail("Filter files must be smaller than 16 MiB.");
     QXmlStreamReader xml(bytes);
     FilterFile result;
     if (!xml.readNextStartElement() || xml.name() != u"TextAnalysisTool.NET")
         fail("Not a TextAnalysisTool.NET filter file.");
-    for (const auto& attr : xml.attributes())
+    for (const auto &attr : xml.attributes())
         result.attributes.insert(attr.name().toString(), attr.value().toString());
     if (result.attributes.contains("showOnlyFilteredLines"))
         result.filteredOnly = boolean(result.attributes.value("showOnlyFilteredLines"));
@@ -82,7 +78,7 @@ FilterFile readFilters(const QByteArray& bytes)
             Filter filter;
             filter.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
             QMap<QString, QString> attrs;
-            for (const auto& attr : xml.attributes())
+            for (const auto &attr : xml.attributes())
                 attrs.insert(attr.name().toString(), attr.value().toString());
             const auto type = attrs.take("type");
             if (type == "matches_text") {
@@ -93,16 +89,23 @@ FilterFile readFilters(const QByteArray& bytes)
             } else {
                 fail("Unsupported filter type: " + type);
             }
-            if (attrs.contains("enabled")) filter.enabled = boolean(attrs.take("enabled"));
-            if (attrs.contains("excluding")) filter.excluding = boolean(attrs.take("excluding"));
-            if (attrs.contains("case_sensitive")) filter.caseSensitive = boolean(attrs.take("case_sensitive"));
-            if (attrs.contains("regex")) filter.regularExpression = boolean(attrs.take("regex"));
+            if (attrs.contains("enabled"))
+                filter.enabled = boolean(attrs.take("enabled"));
+            if (attrs.contains("excluding"))
+                filter.excluding = boolean(attrs.take("excluding"));
+            if (attrs.contains("case_sensitive"))
+                filter.caseSensitive = boolean(attrs.take("case_sensitive"));
+            if (attrs.contains("regex"))
+                filter.regularExpression = boolean(attrs.take("regex"));
             filter.description = attrs.take("description");
-            if (attrs.contains("foreColor")) filter.foreground = color(attrs.take("foreColor"));
-            if (attrs.contains("backColor")) filter.background = color(attrs.take("backColor"));
+            if (attrs.contains("foreColor"))
+                filter.foreground = color(attrs.take("foreColor"));
+            if (attrs.contains("backColor"))
+                filter.background = color(attrs.take("backColor"));
             if (attrs.contains("color")) {
                 const auto legacy = color(attrs.take("color"));
-                if (!filter.background) filter.background = legacy;
+                if (!filter.background)
+                    filter.background = legacy;
             }
             filter.extraAttributes = attrs;
             validateFilter(filter);
@@ -110,33 +113,36 @@ FilterFile readFilters(const QByteArray& bytes)
             xml.skipCurrentElement();
         }
     }
-    while (!xml.atEnd()) xml.readNext();
+    while (!xml.atEnd())
+        xml.readNext();
     checkXml(xml);
     if (!foundFilters)
         fail("The filter file has no filters element.");
     return result;
 }
 
-QByteArray writeFilters(const FilterFile& file)
-{
+QByteArray writeFilters(const FilterFile &file) {
     QByteArray bytes;
     QXmlStreamWriter xml(&bytes);
     xml.setAutoFormatting(true);
     xml.writeStartDocument();
     xml.writeStartElement("TextAnalysisTool.NET");
     auto attrs = file.attributes;
-    if (!attrs.contains("version")) attrs.insert("version", "2025-11-21");
+    if (!attrs.contains("version"))
+        attrs.insert("version", "2025-11-21");
     attrs.insert("showOnlyFilteredLines", file.filteredOnly ? "True" : "False");
     for (auto it = attrs.cbegin(); it != attrs.cend(); ++it)
         xml.writeAttribute(it.key(), it.value());
     xml.writeStartElement("filters");
-    for (const auto& filter : file.filters) {
+    for (const auto &filter : file.filters) {
         validateFilter(filter);
         xml.writeStartElement("filter");
         auto extra = filter.extraAttributes;
-        const QStringList reserved{"enabled", "excluding", "description", "foreColor",
-            "backColor", "color", "type", "case_sensitive", "regex", "text", "marker"};
-        for (const auto& key : reserved) extra.remove(key);
+        const QStringList reserved{"enabled",   "excluding", "description", "foreColor",
+                                   "backColor", "color",     "type",        "case_sensitive",
+                                   "regex",     "text",      "marker"};
+        for (const auto &key : reserved)
+            extra.remove(key);
         for (auto it = extra.cbegin(); it != extra.cend(); ++it)
             xml.writeAttribute(it.key(), it.value());
         xml.writeAttribute("enabled", yesNo(filter.enabled));
@@ -163,36 +169,42 @@ QByteArray writeFilters(const FilterFile& file)
     return bytes;
 }
 
-QByteArray readSmallFile(const QString& path)
-{
+QByteArray readSmallFile(const QString &path) {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) fail(file.errorString());
-    if (file.size() > 16 * 1024 * 1024) fail("Configuration file exceeds 16 MiB.");
+    if (!file.open(QIODevice::ReadOnly))
+        fail(file.errorString());
+    if (file.size() > 16 * 1024 * 1024)
+        fail("Configuration file exceeds 16 MiB.");
     const auto bytes = file.readAll();
-    if (file.error() != QFileDevice::NoError) fail(file.errorString());
+    if (file.error() != QFileDevice::NoError)
+        fail(file.errorString());
     return bytes;
 }
 
-void writeFileAtomically(const QString& path, const QByteArray& bytes)
-{
+void writeFileAtomically(const QString &path, const QByteArray &bytes) {
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
         fail("Cannot save " + path + ": " + file.errorString());
 }
 
-FilterFile loadFilters(const QString& path) { return readFilters(readSmallFile(path)); }
-void saveFilters(const QString& path, const FilterFile& file) { writeFileAtomically(path, writeFilters(file)); }
+FilterFile loadFilters(const QString &path) {
+    return readFilters(readSmallFile(path));
+}
+void saveFilters(const QString &path, const FilterFile &file) {
+    writeFileAtomically(path, writeFilters(file));
+}
 
-void migrateLegacySettings(QSettings& settings, QSettings& legacy)
-{
+void migrateLegacySettings(QSettings &settings, QSettings &legacy) {
     const auto existing = settings.allKeys();
     if (settings.status() != QSettings::NoError)
         fail("Unable to load TextScope application settings");
-    if (!existing.isEmpty()) return;
+    if (!existing.isEmpty())
+        return;
     const auto keys = legacy.allKeys();
     if (legacy.status() != QSettings::NoError)
         fail("Unable to read legacy application settings");
-    for (const auto& key : keys) settings.setValue(key, legacy.value(key));
+    for (const auto &key : keys)
+        settings.setValue(key, legacy.value(key));
     if (legacy.status() != QSettings::NoError)
         fail("Unable to read legacy application settings");
     settings.sync();
@@ -200,8 +212,7 @@ void migrateLegacySettings(QSettings& settings, QSettings& legacy)
         fail("Unable to save migrated TextScope application settings");
 }
 
-Preferences loadPreferences(QSettings& settings)
-{
+Preferences loadPreferences(QSettings &settings) {
     Preferences p;
     p.font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
 #ifdef Q_OS_WIN
@@ -225,12 +236,12 @@ Preferences loadPreferences(QSettings& settings)
     p.textColor = settings.value("textColor", p.textColor).value<QColor>();
     p.windowColor = settings.value("windowColor", p.windowColor).value<QColor>();
     p.selectionColor = settings.value("selectionColor", p.selectionColor).value<QColor>();
-    p.selectionTextColor = settings.value("selectionTextColor", p.selectionTextColor).value<QColor>();
+    p.selectionTextColor =
+        settings.value("selectionTextColor", p.selectionTextColor).value<QColor>();
     return p;
 }
 
-void savePreferences(QSettings& settings, const Preferences& p)
-{
+void savePreferences(QSettings &settings, const Preferences &p) {
     settings.setValue("font", p.font);
     settings.setValue("encoding", p.encoding);
     settings.setValue("zoom", p.zoom);
@@ -248,18 +259,18 @@ void savePreferences(QSettings& settings, const Preferences& p)
     settings.setValue("selectionColor", p.selectionColor);
     settings.setValue("selectionTextColor", p.selectionTextColor);
     settings.sync();
-    if (settings.status() != QSettings::NoError) fail("Unable to persist application settings.");
+    if (settings.status() != QSettings::NoError)
+        fail("Unable to persist application settings.");
 }
 
-QByteArray writePreferences(const Preferences& p)
-{
+QByteArray writePreferences(const Preferences &p) {
     QByteArray bytes;
     QXmlStreamWriter xml(&bytes);
     xml.setAutoFormatting(true);
     xml.writeStartDocument();
     xml.writeStartElement("TextScope");
     xml.writeAttribute("version", "1");
-    const auto option = [&xml](const QString& name, const QString& value) {
+    const auto option = [&xml](const QString &name, const QString &value) {
         xml.writeStartElement("option");
         xml.writeAttribute("name", name);
         xml.writeAttribute("value", value);
@@ -286,55 +297,72 @@ QByteArray writePreferences(const Preferences& p)
     return bytes;
 }
 
-Preferences readPreferences(const QByteArray& bytes, Preferences p)
-{
+Preferences readPreferences(const QByteArray &bytes, Preferences p) {
     QXmlStreamReader xml(bytes);
     if (!xml.readNextStartElement() ||
         (xml.name() != u"TextScope" && xml.name() != u"TextAnalysisTool.Qt"))
         fail("Unsupported preferences schema. Use a TextScope XML export.");
     while (xml.readNextStartElement()) {
-        if (xml.name() != u"option") fail("Unrecognized preferences element.");
+        if (xml.name() != u"option")
+            fail("Unrecognized preferences element.");
         const auto name = xml.attributes().value("name").toString();
         const auto value = xml.attributes().value("value").toString();
         if (name == "Font") {
-            if (!p.font.fromString(value)) fail("Invalid font.");
-        } else if (name == "DefaultEncodingName") p.encoding = value.toLatin1();
-        else if (name == "ZoomPercent") p.zoom = integer(value, 25, 400);
-        else if (name == "TabSize") p.tabWidth = integer(value, 1, 32);
-        else if (name == "ShowMarkers") p.markerVisibility = integer(value, 0, 2);
-        else if (name == "ShowLineNumbers") p.lineNumbers = boolean(value);
-        else if (name == "ShowFilterToolTip") p.tooltips = boolean(value);
-        else if (name == "CopyLineNumbers") p.copyLineNumbers = boolean(value);
-        else if (name == "ConfirmReplacement") p.confirmReplacement = boolean(value);
-        else if (name == "RememberFilterColumnLayout") p.rememberLayout = boolean(value);
-        else if (name == "FullPathTitle") p.fullPathTitle = boolean(value);
-        else if (name == "MarkToggleChanges") p.markToggleChanges = boolean(value);
-        else if (name == "WindowTextColor") p.textColor = color(value);
-        else if (name == "WindowColor") p.windowColor = color(value);
-        else if (name == "HighlightColor") p.selectionColor = color(value);
-        else if (name == "HighlightTextColor") p.selectionTextColor = color(value);
-        else fail("Unsupported preferences option: " + name);
+            if (!p.font.fromString(value))
+                fail("Invalid font.");
+        } else if (name == "DefaultEncodingName")
+            p.encoding = value.toLatin1();
+        else if (name == "ZoomPercent")
+            p.zoom = integer(value, 25, 400);
+        else if (name == "TabSize")
+            p.tabWidth = integer(value, 1, 32);
+        else if (name == "ShowMarkers")
+            p.markerVisibility = integer(value, 0, 2);
+        else if (name == "ShowLineNumbers")
+            p.lineNumbers = boolean(value);
+        else if (name == "ShowFilterToolTip")
+            p.tooltips = boolean(value);
+        else if (name == "CopyLineNumbers")
+            p.copyLineNumbers = boolean(value);
+        else if (name == "ConfirmReplacement")
+            p.confirmReplacement = boolean(value);
+        else if (name == "RememberFilterColumnLayout")
+            p.rememberLayout = boolean(value);
+        else if (name == "FullPathTitle")
+            p.fullPathTitle = boolean(value);
+        else if (name == "MarkToggleChanges")
+            p.markToggleChanges = boolean(value);
+        else if (name == "WindowTextColor")
+            p.textColor = color(value);
+        else if (name == "WindowColor")
+            p.windowColor = color(value);
+        else if (name == "HighlightColor")
+            p.selectionColor = color(value);
+        else if (name == "HighlightTextColor")
+            p.selectionTextColor = color(value);
+        else
+            fail("Unsupported preferences option: " + name);
         xml.skipCurrentElement();
     }
-    while (!xml.atEnd()) xml.readNext();
+    while (!xml.atEnd())
+        xml.readNext();
     checkXml(xml);
     if (!QTextCodec::codecForName(p.encoding))
         fail("Unsupported default encoding: " + QString::fromLatin1(p.encoding));
     return p;
 }
 
-QStringList recentFiles(QSettings& settings, const QString& key)
-{
+QStringList recentFiles(QSettings &settings, const QString &key) {
     return settings.value(key).toStringList();
 }
 
-void rememberFile(QSettings& settings, const QString& key, const QString& path)
-{
+void rememberFile(QSettings &settings, const QString &key, const QString &path) {
     auto list = recentFiles(settings, key);
     const auto absolute = QFileInfo(path).absoluteFilePath();
     list.removeAll(absolute);
     list.prepend(absolute);
-    while (list.size() > 12) list.removeLast();
+    while (list.size() > 12)
+        list.removeLast();
     settings.setValue(key, list);
 }
 }

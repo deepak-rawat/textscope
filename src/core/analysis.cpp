@@ -5,13 +5,13 @@
 namespace textscope {
 namespace {
 struct RangeReader {
-    explicit RangeReader(const LineSet& value) : set(value) { load(); }
-    const LineSet& set;
+    explicit RangeReader(const LineSet &value) : set(value) { load(); }
+    const LineSet &set;
     std::array<std::pair<LineId, LineId>, 4096> block;
     std::uint64_t first = 0;
     std::size_t position = 0, count = 0;
     bool valid() const { return position < count; }
-    const std::pair<LineId, LineId>& range() const { return block[position]; }
+    const std::pair<LineId, LineId> &range() const { return block[position]; }
     void next() {
         if (++position == count) {
             first += count;
@@ -29,8 +29,8 @@ struct RangeWriter {
     std::size_t count = 0;
     void add(LineId first, LineId last) {
         if (count && (first <= block[count - 1].second ||
-            (block[count - 1].second != std::numeric_limits<LineId>::max() &&
-             first == block[count - 1].second + 1))) {
+                      (block[count - 1].second != std::numeric_limits<LineId>::max() &&
+                       first == block[count - 1].second + 1))) {
             block[count - 1].second = std::max(block[count - 1].second, last);
             return;
         }
@@ -48,16 +48,16 @@ struct RangeWriter {
     }
 };
 
-LineSet unite(LineId total, const std::vector<const LineSet*>& sets, const CancelFlag& cancel) {
+LineSet unite(LineId total, const std::vector<const LineSet *> &sets, const CancelFlag &cancel) {
     if (!total || sets.empty())
         return {};
-    if (sets.size() == 1 && (!sets[0]->rangeCount() ||
-        sets[0]->rangeAt(sets[0]->rangeCount() - 1).second < total))
+    if (sets.size() == 1 &&
+        (!sets[0]->rangeCount() || sets[0]->rangeAt(sets[0]->rangeCount() - 1).second < total))
         return *sets[0];
     struct Cursor {
         LineId first, last;
         std::size_t set;
-        bool operator>(const Cursor& other) const { return first > other.first; }
+        bool operator>(const Cursor &other) const { return first > other.first; }
     };
     std::vector<std::unique_ptr<RangeReader>> readers;
     readers.reserve(sets.size());
@@ -89,7 +89,7 @@ LineSet unite(LineId total, const std::vector<const LineSet*>& sets, const Cance
     return result.finish();
 }
 
-LineSet difference(const LineSet& include, const LineSet& exclude, const CancelFlag& cancel) {
+LineSet difference(const LineSet &include, const LineSet &exclude, const CancelFlag &cancel) {
     if (!exclude.count() || !include.count())
         return include;
     RangeWriter result;
@@ -125,12 +125,12 @@ LineSet difference(const LineSet& include, const LineSet& exclude, const CancelF
 }
 }
 
-LineSet compose(LineId total, const std::vector<Filter>& filters,
-    const std::vector<LineSet>& matches, const CancelFlag& cancel) {
+LineSet compose(LineId total, const std::vector<Filter> &filters,
+                const std::vector<LineSet> &matches, const CancelFlag &cancel) {
     detail::checkCancelled(cancel);
     if (matches.size() < filters.size())
         throw std::runtime_error("Missing filter match sets");
-    std::vector<const LineSet*> includes, excludes;
+    std::vector<const LineSet *> includes, excludes;
     for (std::size_t i = 0; i < filters.size(); ++i) {
         if (!filters[i].enabled)
             continue;
@@ -143,10 +143,10 @@ LineSet compose(LineId total, const std::vector<Filter>& filters,
     return output;
 }
 
-Analysis analyze(const std::shared_ptr<const Snapshot>& snapshot,
-    const std::vector<Filter>& filters, const Markers& markers,
-    const std::vector<std::optional<LineSet>>& cached, const CancelFlag& cancel,
-    const Progress& progress) {
+Analysis analyze(const std::shared_ptr<const Snapshot> &snapshot,
+                 const std::vector<Filter> &filters, const Markers &markers,
+                 const std::vector<std::optional<LineSet>> &cached, const CancelFlag &cancel,
+                 const Progress &progress) {
     if (!snapshot)
         throw std::runtime_error("No snapshot to analyze");
     detail::checkCancelled(cancel);
@@ -184,38 +184,46 @@ Analysis analyze(const std::shared_ptr<const Snapshot>& snapshot,
             groups[index].result = cached[i];
         mapping.push_back(index);
     }
-    std::vector<Group*> pending;
-    for (auto& group : groups) {
+    std::vector<Group *> pending;
+    for (auto &group : groups) {
         if (!group.result) {
             group.builder = std::make_unique<RangeWriter>();
             pending.push_back(&group);
         }
     }
     if (!pending.empty()) {
-        const bool byteLiterals = snapshot->hasUtf8Storage() &&
+        const bool byteLiterals =
+            snapshot->hasUtf8Storage() &&
             std::all_of(pending.begin(), pending.end(),
-                [](const Group* group) { return group->predicate->isAsciiLiteral(); });
+                        [](const Group *group) { return group->predicate->isAsciiLiteral(); });
         if (byteLiterals) {
-            const bool needsCaseFold = std::any_of(pending.begin(), pending.end(),
-                [](const Group* group) { return !group->filter.caseSensitive; });
-            const bool foldChunk = pending.size() >= 3 && std::all_of(pending.begin(), pending.end(),
-                [](const Group* group) { return !group->filter.caseSensitive; });
-            snapshot->forEachUtf8Line([&](LineId id, QByteArrayView text) {
-                const bool ascii = !needsCaseFold || detail::isAscii(text, cancel);
-                for (auto* group : pending)
-                    if (group->predicate->matchesUtf8(text, ascii, foldChunk))
-                        group->builder->add(id, id);
-            }, cancel, progress, foldChunk);
+            const bool needsCaseFold =
+                std::any_of(pending.begin(), pending.end(),
+                            [](const Group *group) { return !group->filter.caseSensitive; });
+            const bool foldChunk =
+                pending.size() >= 3 &&
+                std::all_of(pending.begin(), pending.end(),
+                            [](const Group *group) { return !group->filter.caseSensitive; });
+            snapshot->forEachUtf8Line(
+                [&](LineId id, QByteArrayView text) {
+                    const bool ascii = !needsCaseFold || detail::isAscii(text, cancel);
+                    for (auto *group : pending)
+                        if (group->predicate->matchesUtf8(text, ascii, foldChunk))
+                            group->builder->add(id, id);
+                },
+                cancel, progress, foldChunk);
         } else {
-            snapshot->forEachLine([&](LineId id, const QString& text) {
-                const bool ascii = detail::isAscii(text, cancel);
-                for (auto* group : pending)
-                    if (group->predicate->matches(text, ascii))
-                        group->builder->add(id, id);
-            }, cancel, progress);
+            snapshot->forEachLine(
+                [&](LineId id, const QString &text) {
+                    const bool ascii = detail::isAscii(text, cancel);
+                    for (auto *group : pending)
+                        if (group->predicate->matches(text, ascii))
+                            group->builder->add(id, id);
+                },
+                cancel, progress);
         }
         result.scannedBytes = snapshot->byteCount();
-        for (auto* group : pending)
+        for (auto *group : pending)
             group->result = group->builder->finish();
     } else if (progress) {
         progress(snapshot->byteCount(), snapshot->byteCount());
@@ -228,8 +236,8 @@ Analysis analyze(const std::shared_ptr<const Snapshot>& snapshot,
     return result;
 }
 
-std::optional<LineId> find(const std::shared_ptr<const Snapshot>& snapshot,
-    const Filter& query, LineId current, bool forward, bool wrap, const CancelFlag& cancel) {
+std::optional<LineId> find(const std::shared_ptr<const Snapshot> &snapshot, const Filter &query,
+                           LineId current, bool forward, bool wrap, const CancelFlag &cancel) {
     if (query.kind != Filter::Kind::Text)
         throw std::runtime_error("Find requires a text predicate");
     const auto result = analyze(snapshot, {query}, {}, {}, cancel);
