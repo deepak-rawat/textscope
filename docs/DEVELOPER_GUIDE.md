@@ -68,7 +68,7 @@ flowchart LR
 
 | Option | Default | Purpose |
 |---|---|---|
-| `TEXTSCOPE_BUILD_TESTS` | ON | QtTest and packaging tests |
+| `TEXTSCOPE_BUILD_TESTS` | ON | QtTest suites |
 | `TEXTSCOPE_BUILD_PERFORMANCE_TESTS` | ON | Viewport/session performance test; requires tests ON |
 | `TEXTSCOPE_BUILD_BENCHMARKS` | ON | Production-engine benchmark |
 | `TEXTSCOPE_BUILD_EXAMPLE_PLUGIN` | OFF | Demo parser/native loading test |
@@ -192,7 +192,6 @@ UTF-8, cancellation and optional configuration.
 
 ```sh
 ctest --test-dir build --output-on-failure -R '^(core_test|app_test)$'
-ctest --test-dir build --output-on-failure -R '^packaging$'
 ```
 
 | Test | Coverage |
@@ -204,15 +203,16 @@ ctest --test-dir build --output-on-failure -R '^packaging$'
 | `launcher_test` | Help/version, launch errors, detached lifetime, argument/CWD forwarding and bundle/symlink layouts |
 | `widgets_test` | Controls, shortcuts, selection, rendering |
 | `performance_test` | Viewport/session performance |
-| `packaging` | Archives, recipes, checksums, complete release assets; local tap only on macOS |
-| `managed_install` | No private runtimes/demo; registered when bundling and demo installation are OFF |
+
+There are no packaging or package-validation tests; package installation,
+runtime, signatures, checksums and provenance are verified manually.
 
 CTest sets `QT_QPA_PLATFORM=offscreen`. Direct QtTest runs need that variable
 unless testing a native platform intentionally. Use isolated temporary files and
 settings. Offscreen tests do not certify native dialogs, physical keyboards,
 screen readers, clipboard interoperability or clean-machine installation.
-Ordinary QtTest suites time out after 60 seconds, packaging/managed-install
-scripts after 120 seconds, and the performance suite after 90 seconds.
+Ordinary QtTest suites time out after 60 seconds and the performance suite after
+90 seconds.
 
 Logs: `build/test-results/<test>.txt` and CTest's `Testing/Temporary`.
 Failed CI jobs upload diagnostics; MSYS2 also prints per-test files.
@@ -312,7 +312,7 @@ flowchart LR
     Dispatch["Manual build dispatch"] --> CI["Build/test workflow"]
     Tag["Version tag / manual dispatch"] --> Validate["Validate tag + commit"]
     Validate --> CI
-    CI --> Assets["Release-only packages + verified assets"]
+    CI --> Assets["Release-only packages + assembled assets"]
     Assets --> Draft["Draft release"]
     Draft --> Manual["Manual verification and publication"]
 ```
@@ -324,18 +324,16 @@ Ordinary branch pushes and pull requests do not trigger it. It accepts
 packaging. Only the draft-upload job has repository write permission.
 The main workflow builds/tests Windows, Linux and macOS independently, disables
 performance-test and benchmark targets, and creates only standalone packages for
-releases. Homebrew, Arch and managed MSYS2 builds run separately through
-[TextScope managed package validation](../.github/workflows/textscope-managed.yml).
-They are manual, not release gates. All package recipes retain offscreen
-functional tests but disable performance targets.
+releases. There is no managed-package validation workflow: build and install
+Homebrew, Arch and MSYS2 recipes manually before distributing them. All package
+recipes retain offscreen functional tests but disable performance targets.
 
 [TextScope performance validation](../.github/workflows/textscope-performance.yml)
 is also manual. It builds only the performance suite and benchmark on all three
 platforms, runs the labeled performance tests and a 16 MiB benchmark, and uploads
-measurements. In **Actions**, select either validation workflow, choose
-**Run workflow**, and select the branch to validate. These workflows do
-not publish packages or releases. To validate a tag that contains these workflow
-files, use `gh workflow run textscope-managed.yml --ref <tag>` or
+measurements. In **Actions**, select the workflow, choose **Run workflow**, and
+select the branch to validate. It does not publish packages or releases. To
+validate a tag that contains this workflow file, use
 `gh workflow run textscope-performance.yml --ref <tag>`.
 
 Both macOS workflows use `macos-latest`, which follows GitHub's latest stable
@@ -348,7 +346,7 @@ Commands and deployment details are in the [release guide](RELEASING.md).
 Packages install `tscope` with the app. macOS deployment processes both
 executables; the UCRT64 scanner resolves imports for both. Homebrew links the
 bundled launcher into `bin`, while managed Linux/Windows installs place it there
-directly. Managed-install tests and native package checks verify launcher versions.
+directly. Launcher versions in installed packages are checked manually.
 Lint from the repository root:
 
 ```sh

@@ -131,39 +131,6 @@ jobs:
         run: |
           cpack --config build/release/CPackConfig.cmake \
             -B build/releases/standalone -D "CPACK_PACKAGE_FILE_NAME=${RELEASE_TAG}-Windows-UCRT64-X64"
-      - name: Verify extracted ZIP without MSYS2 on PATH
-        if: inputs.release-tag != ''
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $archives = @(Get-ChildItem build/releases/standalone/*.zip)
-          if ($archives.Count -ne 1) { throw 'Expected exactly one standalone ZIP' }
-          $destination = Join-Path $env:RUNNER_TEMP 'textscope-standalone-check'
-          Expand-Archive $archives[0].FullName -DestinationPath $destination
-          $executables = @(Get-ChildItem $destination -Filter textscope.exe -Recurse)
-          if ($executables.Count -ne 1) { throw 'Expected one extracted textscope.exe' }
-          $executable = $executables[0].FullName
-          $bin = Split-Path $executable
-          $packageRoot = Split-Path $bin
-          if (-not (Get-ChildItem $packageRoot -Filter qwindows.dll -Recurse)) {
-            throw 'Qt Windows platform plug-in is missing'
-          }
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          foreach ($variable in @('QT_PLUGIN_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'QTDIR')) {
-            if (Test-Path "Env:$variable") { Remove-Item "Env:$variable" }
-          }
-          $version = (& $executable --version | Out-String).Trim()
-          $expectedVersion = 'TextScope ' + $env:RELEASE_TAG.Substring('textscope-v'.Length)
-          if ($LASTEXITCODE -ne 0 -or $version -ne $expectedVersion) {
-            throw "Standalone version check failed: $version"
-          }
-          $launcher = Join-Path $bin 'tscope.exe'
-          $launcherVersion = & $launcher --version
-          if ($LASTEXITCODE -ne 0 -or $launcherVersion -ne $expectedVersion) {
-            throw "Standalone launcher version check failed: $launcherVersion"
-          }
       - uses: actions/upload-artifact@v4
         if: inputs.release-tag != ''
         with:

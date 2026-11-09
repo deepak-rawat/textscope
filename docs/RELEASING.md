@@ -2,7 +2,9 @@
 
 Run from the TextScope repository root with the
 [platform dependencies](DEVELOPER_GUIDE.md#dependencies-and-platform-setup)
-installed. Use clean, committed sources for releases. Examples use `0.1.0`;
+installed. Use clean, committed sources when publishing. Package installation,
+runtime, signatures, checksums and provenance are verified manually; only
+application tests gate standalone builds. Examples use `0.1.0`;
 update filenames and tags when the version changes.
 
 ## Standalone packages
@@ -69,7 +71,8 @@ cmake -P packaging/PrepareSource.cmake
 
 Produces `build/releases/textscope-0.1.0-source.tar.gz` and its checksum.
 The archive includes source provenance and excludes build/editor outputs.
-Requires clean sources; use `-DALLOW_DIRTY=ON` only for unpublished local tests.
+Uncommitted changes are not rejected; they are recorded as `dirty=true` in
+`SOURCE-MANIFEST.txt`. Never publish dirty snapshots.
 Different same-name archives are protected: use `-DOUTPUT=<new-absolute-directory>`
 for another local snapshot.
 
@@ -89,17 +92,9 @@ Override with `-DRELEASE_URL=<base-url>` or `-DARCHIVE=<absolute-source-archive>
 
 Recipes build and test from source with package-manager dependencies and runtime
 bundling **OFF**. Preparation alone does not compile, install or publish anything.
-
-### Manual managed-package validation
-
-In **Actions > TextScope managed package validation > Run workflow**, select the
-branch to test. For a tag containing this workflow, use
-`gh workflow run textscope-managed.yml --ref <tag>`.
-This separately builds/tests the Homebrew formula and
-builds/installs Arch and MSYS2 UCRT64 packages. Native packages, checksums and
-Arch `.SRCINFO` are workflow artifacts, not automatic draft-release assets.
-Managed-package compatibility is not a gate for standalone releases; run this
-workflow before distributing those recipes or packages.
+There is no managed-package validation workflow; build and install the
+Homebrew, Arch and MSYS2 recipes manually with the commands below before
+distributing them.
 
 ### Homebrew source-only formula and local tap
 
@@ -110,10 +105,14 @@ cmake -DCOMMIT_TAP=ON -P packaging/PrepareLocalTap.cmake
 brew tap local/releases "$HOME/local-releases/tap"  # Register once
 brew update
 brew install --build-from-source local/releases/textscope
-brew test local/releases/textscope
+codesign --verify --deep --strict "$(brew --prefix textscope)/textscope.app"
+textscope --version && tscope --version
 open "$(brew --prefix textscope)/textscope.app"
 tscope sample.log
 ```
+
+The formula ad-hoc signs the app after Homebrew's binary fixups but has no
+installed-package test hook; check the signature and versions manually.
 
 The helper commits only the formula in a separate tap repository; Git author
 configuration is required. Omit `-DCOMMIT_TAP=ON` to prepare without committing.
@@ -165,21 +164,20 @@ git push origin textscope-v0.1.0
 Alternatively: **Actions > TextScope release > Run workflow**, supplying
 an existing matching tag. The [release workflow](../.github/workflows/textscope-release.yml)
 validates the tag/version and builds the exact tagged commit.
-After all required jobs pass, it creates a **draft**, never publishes automatically.
+After all required jobs pass, it assembles the assets, rechecks that the tag has
+not moved, and creates a **draft**; it never publishes automatically.
 
 Draft assets: macOS DMG, Linux TAR.GZ, UCRT64 Windows ZIP, source archive, and
 recipe archive; each has a `.sha256` sidecar, plus `SHA256SUMS`. The recipe archive
 contains the Homebrew formula and Arch/MSYS2 PKGBUILDs; native managed packages
 and build-generated `.SRCINFO` are not included.
-The Windows ZIP is built separately with bundling ON. CI checks both executable
-versions after extraction with MSYS2 removed from PATH, and checks that the
-Windows platform plug-in is present (Qt may deploy it under `share/qt6/plugins`
-rather than `bin`). The separate manual Homebrew validation checks installed
-executable versions and signing.
-Installed-app window smoke tests are excluded from CI; automated offscreen Qt
-functional tests remain enabled. Performance tests and benchmarks run in the
-separate manual **TextScope performance validation** workflow.
-Native GUI launch must be verified manually before publishing.
+The Windows ZIP is built separately with bundling ON.
+Assembly copies the expected files and generates checksums. It does not check
+incoming checksums, package contents, recipe/source consistency or source
+provenance; missing assets still fail. No ZIP/DMG/TAR is extracted, mounted or
+launched by CI. Automated offscreen Qt functional tests remain enabled.
+Performance tests and benchmarks run in the separate manual
+**TextScope performance validation** workflow.
 
 Download the draft assets and verify:
 
@@ -189,10 +187,16 @@ sha256sum --check SHA256SUMS
 shasum -a 256 --check SHA256SUMS
 ```
 
-Before publishing:
+Before publishing, verify manually:
 
-- Test native installation/extraction, GUI launch, version, file/filter operations
-  and uninstall. Test standalone packages without development dependencies.
+- Extract/mount each standalone package and launch it without development
+  dependencies on PATH (for Windows, remove MSYS2 and confirm Qt's
+  `qwindows.dll` platform plug-in is present, possibly under `share/qt6/plugins`).
+- Check that `textscope --version` and `tscope --version` report the release
+  version, then test GUI launch, file/filter operations and uninstall.
+- On macOS, run `codesign --verify --deep --strict` on the app.
+- Compare checksums, `SOURCE-MANIFEST.txt` revision/`dirty=false`, and each
+  recipe's source URL and SHA-256 against the source archive.
 - Check bundled dependencies, [license/source obligations](../THIRD_PARTY_NOTICES.md)
   and signing. Managed packages must not contain private runtimes or example plug-ins.
 - Test recipes with local source archives until publication; draft URLs are not public.
@@ -211,15 +215,11 @@ partial draft before rerunning. Never move a release tag to different source.
 
 ## Local validation
 
-```sh
-ctest --test-dir build --output-on-failure -R '^packaging$'
-```
-
 From the repository root:
 
 ```sh
 actionlint .github/workflows/*.yml
 ```
 
-Packaging tests check source/recipe/asset safeguards, not native installer
-certification. Failed CI test logs are available as workflow artifacts.
+There are no packaging tests; package and installer checks are manual. Failed CI
+test logs are available as workflow artifacts.

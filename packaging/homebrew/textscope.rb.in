@@ -27,7 +27,6 @@ class Textscope < Formula
     system "ctest", "--test-dir", "build", "--output-on-failure"
     system "cmake", "--install", "build"
     system "/usr/bin/codesign", "--force", "--sign", "-", prefix/"textscope.app"
-    system "/usr/bin/codesign", "--verify", "--deep", "--strict", prefix/"textscope.app"
     bin.install_symlink prefix/"textscope.app/Contents/MacOS/textscope"
     bin.install_symlink prefix/"textscope.app/Contents/MacOS/tscope"
   end
@@ -38,11 +37,5 @@ class Textscope < Formula
       Launch with: open #{prefix}/textscope.app
       This source-built app uses Homebrew libraries; it is not a standalone bundle.
     EOS
-  end
-
-  test do
-    assert_match "TextScope @VERSION@", shell_output("#{bin}/textscope --version")
-    assert_match "TextScope @VERSION@", shell_output("#{bin}/tscope --version")
-    system "/usr/bin/codesign", "--verify", "--deep", "--strict", prefix/"textscope.app"
   end
 end

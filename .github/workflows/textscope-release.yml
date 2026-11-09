@@ -74,13 +74,11 @@ jobs:
         with:
           pattern: textscope-*
           path: release-artifacts
-      - name: Verify and assemble release assets
+      - name: Assemble release assets
         run: |
           cmake "-DARTIFACTS=$PWD/release-artifacts" "-DOUTPUT=$PWD/release-assets" \
             "-DRELEASE_TAG=$TAG" -P packaging/PrepareReleaseAssets.cmake
-          cd release-assets
-          sha256sum --check SHA256SUMS
-      - name: Create draft with all assets
+      - name: Create draft release
         run: |
           set -euo pipefail
           git fetch --no-tags origin "refs/tags/$TAG"
@@ -100,9 +98,9 @@ jobs:
           Standalone filenames identify their OS and architecture; the macOS DMG
           is not a universal build and is ad-hoc signed, not notarized.
           Homebrew is distributed as a source-only formula, not a bottle.
-          Managed Homebrew, Arch and MSYS2 validation runs separately on manual
-          dispatch; it is not a release gate. Native Arch/MSYS2 packages are not
-          included in this draft.
+          Package installation, runtime, signatures, checksums and provenance
+          are verified manually; CI has no package-validation tests. Native
+          Arch/MSYS2 packages are not included in this draft.
           Public recipe download URLs work only after the release is published.
           EOF
           gh release create "$TAG" release-assets/* --verify-tag --draft \

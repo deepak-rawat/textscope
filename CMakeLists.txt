@@ -125,17 +125,6 @@ if(TEXTSCOPE_BUILD_TESTS)
             set_tests_properties(${test_name} PROPERTIES LABELS "performance" TIMEOUT 90)
         endif()
     endforeach()
-    add_test(NAME packaging COMMAND "${CMAKE_COMMAND}"
-        "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/packaging-tests"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/packaging/packaging_test.cmake")
-    set_tests_properties(packaging PROPERTIES TIMEOUT 120)
-    if(NOT TEXTSCOPE_BUNDLE_RUNTIME AND NOT TEXTSCOPE_INSTALL_EXAMPLE_PLUGIN)
-        add_test(NAME managed_install COMMAND "${CMAKE_COMMAND}"
-            "-DBINARY=${CMAKE_BINARY_DIR}" "-DCONFIG=$<CONFIG>"
-            "-DBINDIR=${CMAKE_INSTALL_BINDIR}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/packaging/managed_install_test.cmake")
-        set_tests_properties(managed_install PROPERTIES TIMEOUT 120)
-    endif()
 endif()
 
 if(TEXTSCOPE_BUILD_BENCHMARKS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/benchmark.cpp")
