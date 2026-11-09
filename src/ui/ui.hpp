@@ -27,6 +27,9 @@ public:
     void setFilters(const std::vector<Filter>& filters);
     void setCounts(const std::vector<LineSet>& matches, LineId total);
     const std::vector<Filter>& filters() const;
+    // Moves the given rows one step up (delta < 0) or down, keeping their relative order.
+    bool moveFilters(std::vector<int> rows, int delta);
+    bool canMoveFilters(std::vector<int> rows, int delta) const;
 signals:
     void filtersChanged();
 private:

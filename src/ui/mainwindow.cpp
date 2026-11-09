@@ -130,8 +130,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), impl_(std::make_u
     auto* edit = menuBar()->addMenu(tr("&Edit"));
     add(edit, "copy", tr("&Copy selected lines"), QKeySequence::Copy);
     add(edit, "paste", tr("&Paste text"), QKeySequence::Paste);
-    add(edit, "copy-filters", tr("Copy filters"));
-    add(edit, "paste-filters", tr("Paste filters"));
+    add(edit, "copy-filters", tr("Copy selected filters"));
+    add(edit, "paste-filters", tr("Paste filters at end"));
     add(edit, "select-all", tr("Select &all lines"), QKeySequence::SelectAll);
     edit->addSeparator();
     add(edit, "find", tr("&Find…"), QKeySequence::Find);
@@ -176,6 +176,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), impl_(std::make_u
     add(filters, "edit-filter", tr("&Edit filter…"));
     add(filters, "remove-filter", tr("&Remove selected filters"));
     filters->addSeparator();
+    add(filters, "move-filter-up", tr("Move up (higher priority)"));
+    add(filters, "move-filter-down", tr("Move down (lower priority)"));
+    filters->addSeparator();
     add(filters, "enable-all", tr("Enable all"));
     add(filters, "disable-all", tr("Disable all"));
     add(filters, "remove-all", tr("Remove all"));
@@ -185,15 +188,35 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), impl_(std::make_u
     auto* about = add(help, "about", tr("&About TextAnalysisTool"));
     about->setMenuRole(QAction::AboutRole);
     connect(impl_->table, &QTableView::doubleClicked, this, [this] { emit commandRequested("edit-filter"); });
+    const auto updateFilterActions = [this] {
+        std::vector<int> rows;
+        for (const auto& index : impl_->table->selectionModel()->selectedRows()) rows.push_back(index.row());
+        if (auto* up = findChild<QAction*>("move-filter-up")) up->setEnabled(impl_->model->canMoveFilters(rows, -1));
+        if (auto* down = findChild<QAction*>("move-filter-down")) down->setEnabled(impl_->model->canMoveFilters(rows, 1));
+    };
+    connect(impl_->table->selectionModel(), &QItemSelectionModel::selectionChanged, this, updateFilterActions);
+    connect(impl_->model, &QAbstractItemModel::layoutChanged, this, updateFilterActions);
+    connect(impl_->model, &QAbstractItemModel::modelReset, this, updateFilterActions);
+    connect(impl_->model, &QAbstractItemModel::rowsInserted, this, updateFilterActions);
+    connect(impl_->model, &QAbstractItemModel::rowsRemoved, this, updateFilterActions);
+    updateFilterActions();
     impl_->table->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(impl_->table, &QWidget::customContextMenuRequested, this, [this](QPoint point) {
+    connect(impl_->table, &QWidget::customContextMenuRequested, this, [this, updateFilterActions](QPoint point) {
         const auto index = impl_->table->indexAt(point);
         if (index.isValid() && !impl_->table->selectionModel()->isSelected(index))
             impl_->table->selectRow(index.row());
+        updateFilterActions();
         QMenu menu(this);
-        for (const auto& command : {"add-filter", "edit-filter", "remove-filter", "copy-filters", "paste-filters",
-            "filter-previous", "filter-next", "enable-all", "disable-all", "remove-all"})
-            menu.addAction(findChild<QAction*>(command));
+        const auto addGroup = [this](QMenu* target, std::initializer_list<const char*> commands) {
+            if (!target->isEmpty()) target->addSeparator();
+            for (const auto* command : commands) target->addAction(findChild<QAction*>(command));
+        };
+        addGroup(&menu, {"add-filter", "edit-filter", "remove-filter"});
+        addGroup(&menu, {"move-filter-up", "move-filter-down"});
+        addGroup(&menu, {"copy-filters", "paste-filters"});
+        addGroup(&menu, {"filter-previous", "filter-next"});
+        menu.addSeparator();
+        addGroup(menu.addMenu(tr("All filters")), {"enable-all", "disable-all", "remove-all"});
         menu.exec(impl_->table->viewport()->mapToGlobal(point));
     });
     impl_->status = new QLabel(this);

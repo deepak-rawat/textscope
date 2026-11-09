@@ -29,13 +29,18 @@ public:
         const auto foreground = index.data(Qt::ForegroundRole).value<QColor>();
         const bool colored = background.isValid() || foreground.isValid();
         const bool selected = item.state.testFlag(QStyle::State_Selected);
-        const auto rowColor = background.isValid() ? background
-            : item.palette.color(selected && !colored ? QPalette::Highlight : QPalette::Base);
+        // Selection uses the active highlight so multi-selection stays visible when focus moves.
+        const auto highlight = item.palette.color(QPalette::Active, QPalette::Highlight);
+        const auto rowColor = selected ? highlight
+            : background.isValid() ? background : item.palette.color(QPalette::Base);
         painter->save();
         painter->fillRect(item.rect, rowColor);
+        if (selected && colored)
+            painter->fillRect(QRect(item.rect.left(), item.rect.top(), 2, item.rect.height()),
+                background.isValid() ? background : foreground);
         const auto check = checkRect(item, option.widget);
         const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
-        const auto checkColor = checked ? item.palette.color(QPalette::Highlight) : QColor(Qt::white);
+        const auto checkColor = checked && !selected ? highlight : QColor(Qt::white);
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(QPen(qGray(rowColor.rgb()) < 128 ? Qt::white : Qt::black, 1));
@@ -51,18 +56,13 @@ public:
             painter->drawPath(tick);
         }
         painter->restore();
-        const auto textColor = foreground.isValid() ? foreground
-            : colored ? item.palette.color(QPalette::Text)
-            : item.palette.color(selected ? QPalette::HighlightedText : QPalette::Text);
+        const auto textColor = selected ? item.palette.color(QPalette::Active, QPalette::HighlightedText)
+            : foreground.isValid() ? foreground : item.palette.color(QPalette::Text);
         painter->setPen(textColor);
         painter->setFont(item.font);
         const auto textRect = item.rect.adjusted(check.width() + 9, 0, -4, 0);
         painter->drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
             item.fontMetrics.elidedText(item.text, Qt::ElideRight, textRect.width()));
-        if (selected) {
-            painter->setPen(QPen(textColor, 1, Qt::DotLine));
-            painter->drawRect(item.rect.adjusted(0, 0, -1, -1));
-        }
         painter->restore();
     }
     bool editorEvent(QEvent*, QAbstractItemModel*, const QStyleOptionViewItem&, const QModelIndex&) override {
@@ -134,6 +134,10 @@ void FilterView::keyPressEvent(QKeyEvent* event) {
         event->accept();
     } else if ((event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace) && command) {
         command("remove-filter");
+        event->accept();
+    } else if (event->modifiers() == (commandModifier() | Qt::ShiftModifier) && command &&
+        (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down)) {
+        command(event->key() == Qt::Key_Up ? "move-filter-up" : "move-filter-down");
         event->accept();
     } else if (event->modifiers() == commandModifier() && command &&
         event->key() >= Qt::Key_Left && event->key() <= Qt::Key_Down) {

@@ -113,6 +113,60 @@ bool FilterModel::dropMimeData(const QMimeData* mime, Qt::DropAction action,
     emit filtersChanged();
     return true;
 }
+namespace {
+void normalizeRows(std::vector<int>& rows) {
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+}
+}
+bool FilterModel::canMoveFilters(std::vector<int> rows, int delta) const {
+    normalizeRows(rows);
+    if (rows.empty() || delta == 0 || rows.front() < 0 || rows.back() >= rowCount()) return false;
+    // Possible when some selected row has an unselected neighbour in the move direction.
+    for (const int row : rows) {
+        const int target = row + (delta < 0 ? -1 : 1);
+        if (target >= 0 && target < rowCount() && !std::binary_search(rows.begin(), rows.end(), target))
+            return true;
+    }
+    return false;
+}
+bool FilterModel::moveFilters(std::vector<int> rows, int delta) {
+    normalizeRows(rows);
+    if (!canMoveFilters(rows, delta)) return false;
+    const int n = rowCount();
+    std::vector<int> order(n);
+    for (int i = 0; i < n; ++i) order[i] = i;
+    std::vector<bool> selected(n, false);
+    for (const int row : rows) selected[row] = true;
+    // Swap each selected row past its unselected neighbour; blocks at an edge stay put.
+    if (delta < 0) {
+        for (int i = 1; i < n; ++i)
+            if (selected[order[i]] && !selected[order[i - 1]]) std::swap(order[i], order[i - 1]);
+    } else {
+        for (int i = n - 2; i >= 0; --i)
+            if (selected[order[i]] && !selected[order[i + 1]]) std::swap(order[i], order[i + 1]);
+    }
+    emit layoutAboutToBeChanged({}, QAbstractItemModel::VerticalSortHint);
+    std::vector<int> newRow(n);
+    for (int i = 0; i < n; ++i) newRow[order[i]] = i;
+    std::vector<Filter> filters;
+    std::vector<LineId> counts;
+    filters.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        filters.push_back(filters_[order[i]]);
+        if (int(counts_.size()) == n) counts.push_back(counts_[order[i]]);
+    }
+    filters_ = std::move(filters);
+    if (int(counts_.size()) == n) counts_ = std::move(counts);
+    const auto from = persistentIndexList();
+    QModelIndexList to;
+    for (const auto& index : from)
+        to.append(index.isValid() && index.row() < n ? createIndex(newRow[index.row()], index.column()) : index);
+    changePersistentIndexList(from, to);
+    emit layoutChanged({}, QAbstractItemModel::VerticalSortHint);
+    emit filtersChanged();
+    return true;
+}
 void FilterModel::setFilters(const std::vector<Filter>& filters) {
     const bool sameOrder = filters.size() == filters_.size() &&
         std::equal(filters.begin(), filters.end(), filters_.begin(), [](const Filter& a, const Filter& b) {

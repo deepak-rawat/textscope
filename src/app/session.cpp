@@ -1014,6 +1014,13 @@ void Session::command(const QString& name)
             const auto selected = selectedFilters();
             for (auto it = selected.rbegin(); it != selected.rend(); ++it) filters_.erase(filters_.begin() + *it);
             dirty_ = true; refresh(); changeFilters();
+        } else if (name == "move-filter-up" || name == "move-filter-down") {
+            auto* table = window_->filterView();
+            if (window_->filterModel()->moveFilters(selectedFilters(), name == "move-filter-up" ? -1 : 1)) {
+                const auto rows = selectedFilters();
+                if (!rows.empty())
+                    table->scrollTo(window_->filterModel()->index(name == "move-filter-up" ? rows.front() : rows.back(), 0));
+            }
         } else if (name == "remove-all") {
             filters_.clear(); dirty_ = true; refresh(); changeFilters();
         } else if (name == "enable-all" || name == "disable-all") {

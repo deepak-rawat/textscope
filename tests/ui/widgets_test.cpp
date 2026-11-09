@@ -492,6 +492,10 @@ private slots:
         QCOMPARE(commands.last()[0].toString(), QString("remove-filter"));
         QTest::keyClick(table, Qt::Key_Up, commandModifier());
         QCOMPARE(commands.last()[0].toString(), QString("dock-top"));
+        QTest::keyClick(table, Qt::Key_Up, commandModifier() | Qt::ShiftModifier);
+        QCOMPARE(commands.last()[0].toString(), QString("move-filter-up"));
+        QTest::keyClick(table, Qt::Key_Down, commandModifier() | Qt::ShiftModifier);
+        QCOMPARE(commands.last()[0].toString(), QString("move-filter-down"));
     }
     void uncheckedFilterOutline_data() {
         QTest::addColumn<QColor>("background");
@@ -536,12 +540,14 @@ private slots:
             table->style()->pixelMetric(QStyle::PM_IndicatorHeight, nullptr, table),
             option.rect.height() - 4});
         const int top = (option.rect.height() - size) / 2;
-        const auto outline = qGray(background.rgb()) < 128 ? QColor(Qt::white) : QColor(Qt::black);
+        const auto rowColor = selected ? QColor("#0078d7") : background;
+        const auto outline = qGray(rowColor.rgb()) < 128 ? QColor(Qt::white) : QColor(Qt::black);
         QCOMPARE(image.pixelColor(3 + size / 2, top), outline);
-        QCOMPARE(image.pixelColor(3 + size / 2, top - 1), background);
-        QCOMPARE(image.pixelColor(3 + size / 2, top + size), background);
+        QCOMPARE(image.pixelColor(3 + size / 2, top - 1), rowColor);
+        QCOMPARE(image.pixelColor(3 + size / 2, top + size), rowColor);
         QCOMPARE(image.pixelColor(3 + size / 4, top + size / 4),
-            checked ? QColor("#0078d7") : QColor(Qt::white));
+            checked && !selected ? QColor("#0078d7") : QColor(Qt::white));
+        if (selected) QCOMPARE(image.pixelColor(0, top), background);
         if (checked) {
             int tickPixels = 0;
             for (int y = top + 3; y < top + size - 3; ++y)
@@ -549,6 +555,61 @@ private slots:
                     tickPixels += qGray(image.pixelColor(x, y).rgb()) > 230;
             QVERIFY(tickPixels >= 3);
         }
+    }
+    void filterMovesPreserveSelectionAndCounts() {
+        FilterModel model;
+        Filter a, b, c;
+        a.pattern = "first"; b.pattern = "second"; c.pattern = "third";
+        model.setFilters({a, b, c});
+        model.setCounts({LineSet::all(1), LineSet::all(2), LineSet::all(3)}, 10);
+        QTableView table;
+        table.setModel(&model);
+        table.selectionModel()->select(model.index(2, 0), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        QCOMPARE(table.selectionModel()->selectedRows().size(), 1);
+        QSignalSpy changed(&model, &FilterModel::filtersChanged);
+        QVERIFY(!model.canMoveFilters({}, 1));
+        QVERIFY(!model.canMoveFilters({2}, 1));
+        QVERIFY(!model.moveFilters({2}, 1));
+        QVERIFY(model.moveFilters({2}, -1));
+        QCOMPARE(model.filters()[1].pattern, QString("third"));
+        QCOMPARE(model.filters()[2].pattern, QString("second"));
+        QVERIFY(model.data(model.index(1, 0)).toString().contains("[3 / 10]"));
+        QCOMPARE(table.selectionModel()->selectedRows().size(), 1);
+        QCOMPARE(table.selectionModel()->selectedRows().first().row(), 1);
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(!model.canMoveFilters({0, 1}, -1));
+        QVERIFY(model.canMoveFilters({0, 1}, 1));
+    }
+    void markerGutterUsesCompactScaledColumns() {
+        LogView view;
+        view.resize(600, 200);
+        const auto snapshot = Snapshot::fromText("a\nb");
+        Analysis analysis;
+        analysis.accepted = LineSet::all(2);
+        Markers markers;
+        markers[5] = LineSet::all(1);
+        view.setDocument(snapshot, {}, analysis, markers);
+        view.show();
+        QSignalSpy toggles(&view, &LogView::toggleMarkerRequested);
+        const auto slotFor = [&view] {
+            const QFontMetrics metrics(view.font());
+            return std::max(metrics.horizontalAdvance(QStringLiteral("8")) + 8, metrics.height() + 2);
+        };
+        int height = QFontMetrics(view.font()).height() + 4;
+        int slot = slotFor();
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, QPoint(3 + slot / 2, height / 2));
+        QCOMPARE(toggles.count(), 1);
+        QCOMPARE(toggles.takeFirst()[0].toInt(), 5);
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, QPoint(3 + slot + slot / 2, height / 2));
+        QCOMPARE(toggles.count(), 0);
+        view.setMarkerVisibility(0);
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, QPoint(3 + slot * 2 + slot / 2, height / 2));
+        QCOMPARE(toggles.takeFirst()[0].toInt(), 2);
+        view.setZoom(200);
+        height = QFontMetrics(view.font()).height() + 4;
+        slot = slotFor();
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, QPoint(3 + slot * 7 + slot / 2, height / 2));
+        QCOMPARE(toggles.takeFirst()[0].toInt(), 7);
     }
     void selectedLogRowHasSolidEdges() {
         LogView view;

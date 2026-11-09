@@ -30,6 +30,7 @@ Cmd/Ctrl+Shift+A through Z: toggle corresponding filter.
 F8 / Shift+F8: next / previous selected filter.
 Shift extends selection; Cmd/Ctrl adds individual lines.
 In the filter list, Space toggles selected filters, Enter edits, Delete removes.
+Cmd/Ctrl+Shift+Up/Down moves selected filters up/down (higher/lower priority).
 Cmd/Ctrl+arrow keys dock the list to the corresponding side.
 
 Filters and settings

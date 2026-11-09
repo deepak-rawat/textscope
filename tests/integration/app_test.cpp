@@ -252,6 +252,47 @@ private slots:
         QCOMPARE(readFilters(copied->data("application/x-textscope-filters")).filters[0].pattern,
             QString("ERROR"));
     }
+    void moveFiltersChangesPriorityAndMarksDirty()
+    {
+        QTemporaryDir directory;
+        FilterFile file;
+        for (const auto* pattern : {"a", "b", "c", "d"}) {
+            Filter filter;
+            filter.pattern = pattern;
+            file.filters.push_back(filter);
+        }
+        Startup startup;
+        startup.filters = {directory.filePath("order.tat")};
+        saveFilters(startup.filters.front(), file);
+        Session session(startup);
+        auto* window = session.window();
+        QTRY_COMPARE(window->filterModel()->filters().size(), std::size_t(4));
+        QVERIFY(!window->windowTitle().contains(" *"));
+        auto* table = window->filterView();
+        auto* up = window->findChild<QAction*>("move-filter-up");
+        auto* down = window->findChild<QAction*>("move-filter-down");
+        QVERIFY(up && down);
+        table->selectRow(0);
+        QVERIFY(!up->isEnabled());
+        QVERIFY(down->isEnabled());
+        table->selectionModel()->select(window->filterModel()->index(2, 0),
+            QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        down->trigger();
+        const auto patterns = [window] {
+            QStringList result;
+            for (const auto& filter : window->filterModel()->filters()) result.append(filter.pattern);
+            return result;
+        };
+        QCOMPARE(patterns(), QStringList({"b", "a", "d", "c"}));
+        QVERIFY(window->windowTitle().contains(" *"));
+        QVERIFY(table->selectionModel()->isRowSelected(1, {}));
+        QVERIFY(table->selectionModel()->isRowSelected(3, {}));
+        QCOMPARE(table->selectionModel()->selectedRows().size(), 2);
+        up->trigger();
+        up->trigger();
+        QCOMPARE(patterns(), QStringList({"a", "c", "b", "d"}));
+        QVERIFY(!up->isEnabled());
+    }
     void newerLoadWins()
     {
         QTemporaryDir directory;

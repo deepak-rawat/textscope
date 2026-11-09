@@ -44,7 +44,9 @@ description.
 - Enabled including filters combine as OR.
 - Enabled excluding filters remove matching lines afterward.
 - With no enabled including filters, all lines start eligible.
-- The topmost matching colored including filter takes color priority.
+- The topmost matching colored including filter takes color priority. Use
+  Move up/Move down to raise or lower a filter's priority; order does not let an
+  including filter override an excluding one.
 - Selection colors override filter colors.
 
 Show Only Filtered Lines hides nonaccepted lines. Otherwise they remain visible
@@ -55,7 +57,14 @@ Filter counts, letter IDs, predicates and colors appear in the compact list.
 Changing enabled state, colors or order reuses cached memberships when available.
 
 In the filter list, Space toggles selected filters, Enter edits, and Delete
-removes. Drag to reorder. Double-click edits a filter; color menus provide
+removes. Reorder by dragging, with Move up/Move down in the context or Filters
+menu, or with Command+Shift+Up/Down on macOS (Ctrl+Shift+Up/Down elsewhere).
+Moves apply to all selected filters, keep their relative order and selection,
+and are unavailable when the selection cannot move further. Selected filter rows
+use the system selection color, with a narrow strip showing the filter's own color.
+Copy selected filters places filter definitions (not log lines) on the
+clipboard; Paste filters at end appends copied definitions, including from
+another window or a .tat XML snippet. Double-click edits a filter; color menus provide
 default/named/custom values, and canceling a custom-color chooser preserves the
 previous value. The editor shows Description below Text, followed by the
 exclusion/case/regex options. Named colors remain alphabetical; text-color
@@ -79,7 +88,9 @@ filter. It is not a mixed-value editor certified against the original app.
 
 A source line can carry more than one of eight marker types. Toggle markers on
 selected lines, navigate by marker, or use marker filters. The gutter can be
-always visible, hidden, or visible only when markers are in use.
+always visible (all eight columns), hidden, or visible only when markers are in
+use. In-use mode shows a column only for marker types currently in use; column
+width follows the text font and zoom. Clicking a gutter column toggles that marker.
 
 Displayed line numbers refer to the original source, not a renumbered filtered
 list. Shift extends a selection; Command on macOS or Control elsewhere adds

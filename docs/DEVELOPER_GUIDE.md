@@ -157,6 +157,11 @@ weight, but persisted fonts override defaults. Color pickers use alphabetical
 Qt names deduplicated by color value, compact rows, foreground icons on theme
 backgrounds and full-row background swatches. Selected log rows use a solid
 highlight without an extra outline; unselected current rows retain a focus cue.
+Selected filter rows use the active-group highlight (so multi-selection stays
+visible without focus) plus a 2 px strip of the filter color. Marker gutter
+columns are computed once per geometry pass (`markerColumns`, font-scaled
+`markerSlot`) and shared by painting and hit-testing. `FilterModel::moveFilters`
+reorders via `layoutChanged` so persistent indexes keep the selection.
 
 ### Persistence
 

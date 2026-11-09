@@ -75,6 +75,8 @@ struct LogView::Impl {
     int rowHeight = 20;
     int gutter = 0;
     int markerWidth = 0;
+    int markerSlot = 16;
+    std::vector<int> markerColumns;
     int textWidth = 0;
     qsizetype maxCharacters = 16384;
     quint64 revision = 0;
@@ -133,9 +135,12 @@ struct LogView::Impl {
         }
         const QFontMetrics metrics(font);
         rowHeight = std::max(1, metrics.height() + 4);
-        bool markerInUse = false;
-        for (const auto& marker : markers) markerInUse |= marker.count() != 0;
-        markerWidth = preview || markerMode == 1 || (markerMode == 2 && !markerInUse) ? 0 : 8 * 16 + 6;
+        markerColumns.clear();
+        if (!preview && markerMode != 1)
+            for (int marker = 0; marker < 8; ++marker)
+                if (markerMode == 0 || markers[std::size_t(marker)].count() != 0) markerColumns.push_back(marker);
+        markerSlot = std::max(metrics.horizontalAdvance(QStringLiteral("8")) + 8, rowHeight - 2);
+        markerWidth = markerColumns.empty() ? 0 : 3 + int(markerColumns.size()) * markerSlot + 3;
         gutter = markerWidth + (numbers && !preview ? metrics.horizontalAdvance(QString::number(
             qulonglong(snapshot ? snapshot->lineCount() : 0))) + 16 : 0);
         syncingScroll = true;
@@ -148,6 +153,11 @@ struct LogView::Impl {
         owner->horizontalScrollBar()->setPageStep(std::max(1, owner->viewport()->width() - gutter));
         syncingScroll = false;
         scrollTo(origin);
+    }
+    std::optional<int> markerAt(int x) const {
+        if (markerColumns.empty() || x < 3) return {};
+        const auto column = std::size_t((x - 3) / markerSlot);
+        return column < markerColumns.size() ? std::optional<int>(markerColumns[column]) : std::nullopt;
     }
     std::optional<LineId> hit(QPoint point) const {
         if (preview) return {};
@@ -486,9 +496,10 @@ void LogView::paintEvent(QPaintEvent*) {
         painter.fillRect(rect, background);
         painter.setPen(foreground);
         if (d.markerWidth) {
-            for (int marker = 0; marker < 8; ++marker) {
-                const QRect symbol(3 + marker * 16, rect.y(), 16, d.rowHeight);
-                if (d.markers[marker].contains(line)) {
+            for (std::size_t column = 0; column < d.markerColumns.size(); ++column) {
+                const int marker = d.markerColumns[column];
+                const QRect symbol(3 + int(column) * d.markerSlot, rect.y(), d.markerSlot, d.rowHeight);
+                if (d.markers[std::size_t(marker)].contains(line)) {
                     painter.fillRect(symbol.adjusted(1, 2, -1, -2), QColor::fromHsv(marker * 45, 160, 210));
                     painter.setPen(Qt::black);
                     painter.drawText(symbol, Qt::AlignCenter, QString::number(marker + 1));
@@ -530,8 +541,8 @@ void LogView::mousePressEvent(QMouseEvent* event) {
     const bool additive = event->modifiers().testFlag(commandModifier());
     d.dragBase = d.selected;
     d.choose(*line, event->modifiers().testFlag(Qt::ShiftModifier), additive);
-    if (d.markerWidth && event->position().x() >= 3 && event->position().x() < 131) {
-        emit toggleMarkerRequested(std::clamp(int((event->position().x() - 3) / 16), 0, 7));
+    if (const auto marker = d.markerAt(int(event->position().x()))) {
+        emit toggleMarkerRequested(*marker);
         return;
     }
     d.dragging = true;
