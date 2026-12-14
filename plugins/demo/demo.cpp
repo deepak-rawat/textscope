@@ -1,4 +1,4 @@
-#include "sources/parserplugin.hpp"
+#include "plugins/parserplugin.hpp"
 #include <QObject>
 #include <stdexcept>
 

@@ -100,7 +100,7 @@ pipx install cmakelang==0.6.13     # provides cmake-format
 Format changed files, for example:
 
 ```sh
-clang-format -i --style=file src/ui/logview.cpp src/ui/ui.hpp
+clang-format -i --style=file src/desktop/logview/logview.cpp src/desktop/logview/logview.hpp
 cmake-format -i CMakeLists.txt
 ```
 
@@ -119,13 +119,34 @@ Arrows show dependency direction:
 
 ```mermaid
 flowchart TD
-    App["src/app: session, CLI, jobs"] --> UI["textscope_ui: widgets, viewport"]
-    App --> Persist["textscope_persistence: filters, preferences"]
-    App --> Sources["textscope_sources: parser plug-ins"]
-    UI --> Core["textscope_core: snapshots, indexes, matching, sets"]
-    Persist --> Core
-    Sources --> Core
+    App["textscope: desktop startup"] --> Desktop["textscope_desktop: window and workflows"]
+    Desktop --> Plugins["textscope_plugins: parser discovery and loading"]
+    Desktop --> Core["textscope_core: snapshots, indexes, matching, sets"]
+    Plugins --> Core
 ```
+
+Start in [desktop](../src/desktop) for interactive behavior. `main.cpp` creates a
+session per window. `mainwindow.cpp` builds the menus and docks; `commands.cpp`
+routes their requests. `session.cpp` connects signals, publishes the current view
+and coordinates job lifetimes. The `Session` owns the document, revisions, filters,
+markers and last completed analysis; its workflow implementations are grouped by task:
+
+| To change | Start in |
+|---|---|
+| Open, preview, paste or replace a document | [document/load.cpp](../src/desktop/document/load.cpp) |
+| Filter editing, table behavior, or scheduling analysis | [filters](../src/desktop/filters) |
+| Log rendering and selection | [logview](../src/desktop/logview) |
+| Find, match navigation, or markers | [navigation.cpp](../src/desktop/navigation.cpp) |
+| Copy or save document lines | [export.cpp](../src/desktop/export.cpp) |
+| Edit or apply display preferences | [preferences.cpp](../src/desktop/preferences.cpp) |
+
+Change matching semantics in [core](../src/core), not in the filter controls.
+The [filter-file codec](../src/core/filterfile.cpp) reads and writes `.tat` rules.
+[Desktop settings](../src/desktop/settings.cpp) owns preference storage, XML
+import/export and recent-file lists. Both use the same bounded file reads,
+atomic writes and XML value parsing in [configfile.cpp](../src/core/configfile.cpp).
+The detached [console launcher](../src/launcher) is a separate executable, not
+part of the per-window session.
 
 Qt Widgets is used, not QML. The log viewport is a custom-painted
 `QAbstractScrollArea`, not one QObject/model row per source line.
@@ -164,9 +185,6 @@ Direct-mode signatures use Windows file identity/write/change times or Unix
 device/inode and nanosecond modification/change times. Same-size rewrites with
 unchanged metadata can escape detection.
 
-See [core notes](../src/core/README.md) and [viewport notes](../src/ui/README.md)
-for API details.
-
 ### Threading and UI state
 
 ```mermaid
@@ -199,12 +217,15 @@ columns are computed once per geometry pass (`markerColumns`, font-scaled
 `markerSlot`) and shared by painting and hit-testing. `FilterModel::moveFilters`
 reorders via `layoutChanged` so persistent indexes keep the selection.
 
-### Persistence
+### Filter files and desktop settings
 
 Filter XML preserves unknown attributes and validates supported predicates.
 QSaveFile writes replace files transactionally. Preferences use versioned
 TextScope XML; older TextAnalysisTool.Qt exports remain readable.
 Original .NET registry/XML schemas are not imported.
+
+### Application and launcher
+
 Executables are named `textscope`; UI branding/settings identity is `TextScope`.
 `tscope` is a separate console launcher linked only to Qt Core. It handles
 help/version locally and starts the adjacent app detached; a macOS build-tree
@@ -214,8 +235,9 @@ all options through QProcess. Other platforms use QProcess detached launch.
 
 ## Native parser plug-ins
 
-The [version-1 API](../src/sources/parserplugin.hpp) supports probing, streaming
-UTF-8, cancellation and optional configuration.
+[src/plugins](../src/plugins) contains the loader and the [version-1 parser
+API](../src/plugins/parserplugin.hpp) for probing, streaming UTF-8, cancellation
+and optional configuration. [plugins/demo](../plugins/demo) implements an example parser.
 
 - Parsers are trusted executable code; parsing must be thread-safe.
 - Configuration runs on the GUI thread; I/O/parse failures must throw.
@@ -230,10 +252,15 @@ UTF-8, cancellation and optional configuration.
 ctest --test-dir build --output-on-failure -R '^(core_test|app_test)$'
 ```
 
+Test suites live directly under their owning component in [tests](../tests):
+`core`, `desktop`, `launcher`, or `plugins`. Each `*_test.cpp` basename is a
+unique CTest name. Keep fixtures and optional harnesses with the component they exercise.
+
 | Test | Coverage |
 |---|---|
 | `core_test` | Encodings, snapshots/direct sources, sets, matching, limits, cancellation |
-| `persistence_test` | Filter/preferences codecs |
+| `filterfile_test` | `.tat` attributes, validation and transactional saves |
+| `settings_test` | Desktop fonts, preference XML and settings migration |
 | `plugin_test` | Native demo loading and streaming |
 | `app_test` | Session workflows, stale loads, close races, clipboard, CLI |
 | `launcher_test` | Help/version, launch errors, detached lifetime, argument/CWD forwarding and bundle/symlink layouts |
@@ -280,7 +307,7 @@ cmake --build build/fuzz --target textscope_filter_fuzz
 ./build/fuzz/textscope_filter_fuzz /path/to/scratch/corpus -runs=1000
 ```
 
-Copy [sample.tat](../tests/fixtures/sample.tat) into the scratch corpus; fuzzing
+Copy [sample.tat](../tests/core/fixtures/sample.tat) into the scratch corpus; fuzzing
 mutates it. Never use the source fixture directory as writable corpus.
 
 ### Performance measurements
@@ -293,8 +320,8 @@ mkdir -p build/benchmarks
 ./build/release/textscope_benchmark --generate-mib 10240 > build/benchmarks/10gib.json
 ```
 
-See [benchmark notes](../benchmarks/README.md) for fields/options. Large runs are
-opt-in and require disk for input, snapshot, index and results.
+Use `--file PATH` instead of `--generate-mib` to measure an existing file.
+Large runs are opt-in and require disk for input, snapshot, index and results.
 Report hardware, OS/toolchain, dataset/filters, snapshot/direct mode and cache
 conditions. Full cache hits must rescan zero bytes; literal throughput does not
 represent all Unicode/regex workloads.

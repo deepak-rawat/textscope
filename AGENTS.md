@@ -11,7 +11,8 @@ representative [performance benchmarks](docs/DEVELOPER_GUIDE.md#performance-meas
 
 Document behavior in the [user guide](docs/USER_GUIDE.md), architecture/build/tests
 in the developer guide, distribution workflows in the release guide, and future
-work or unverified gates in the [roadmap](docs/ROADMAP.md). Keep the README concise.
+work or unverified gates in the [roadmap](docs/ROADMAP.md). Keep the root README
+concise and place detailed references in `docs/`, not in subfolder READMEs.
 
 Follow [.clang-format](.clang-format) and [.cmake-format.json](.cmake-format.json):
 four spaces, attached C++ braces, Qt pointer/reference placement, 100-column

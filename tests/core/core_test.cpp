@@ -61,7 +61,7 @@ private slots:
     }
     void codecs() {
         const auto content = QString::fromUtf8("Älpha\r\n日本\r😀\nlast");
-        for (const QByteArray codecName :
+        for (const QByteArray &codecName :
              {QByteArray("UTF-8"), QByteArray("UTF-16LE"), QByteArray("UTF-16BE"),
               QByteArray("UTF-32LE"), QByteArray("UTF-32BE")}) {
             auto *codec = QTextCodec::codecForName(codecName);

@@ -70,50 +70,44 @@ target_link_libraries(
     PRIVATE ${TEXTSCOPE_PCRE2_TARGET} textscope_options
 )
 
-add_library(textscope_persistence src/persistence/persistence.cpp src/persistence/persistence.hpp)
-target_link_libraries(
-    textscope_persistence
-    PUBLIC textscope_core
-    PRIVATE textscope_options
-)
-
 add_library(
-    textscope_sources src/sources/plugins.cpp src/sources/plugins.hpp src/sources/parserplugin.hpp
+    textscope_plugins src/plugins/plugins.cpp src/plugins/plugins.hpp src/plugins/parserplugin.hpp
 )
 target_link_libraries(
-    textscope_sources
+    textscope_plugins
     PUBLIC textscope_core Qt6::Widgets
     PRIVATE textscope_options
 )
 
-file(
-    GLOB
-    UI_SOURCES
-    CONFIGURE_DEPENDS
-    src/ui/*.cpp
+add_library(
+    textscope_desktop STATIC
+    src/desktop/session.cpp
+    src/desktop/commands.cpp
+    src/desktop/mainwindow.cpp
+    src/desktop/document/load.cpp
+    src/desktop/filters/actions.cpp
+    src/desktop/filters/filtereditor.cpp
+    src/desktop/filters/filtermodel.cpp
+    src/desktop/filters/filterview.cpp
+    src/desktop/logview/logview.cpp
+    src/desktop/export.cpp
+    src/desktop/navigation.cpp
+    src/desktop/preferences.cpp
+    src/desktop/settings.cpp
 )
-add_library(textscope_ui ${UI_SOURCES} src/ui/ui.hpp)
 target_link_libraries(
-    textscope_ui
-    PUBLIC textscope_core Qt6::Widgets Qt6::Concurrent
-    PRIVATE textscope_options
+    textscope_desktop
+    PUBLIC textscope_core textscope_plugins Qt6::Widgets
+    PRIVATE Qt6::Concurrent textscope_options
 )
 
 qt_add_executable(
     textscope
     MACOSX_BUNDLE
-    src/app/main.cpp
-    src/app/session.cpp
-    src/app/session.hpp
+    src/desktop/main.cpp
     resources/resources.qrc
 )
-target_link_libraries(
-    textscope
-    PRIVATE textscope_ui
-            textscope_persistence
-            textscope_sources
-            textscope_options
-)
+target_link_libraries(textscope PRIVATE textscope_desktop textscope_options)
 set_target_properties(
     textscope
     PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.deepak-rawat.textscope"
@@ -123,7 +117,7 @@ set_target_properties(
                WIN32_EXECUTABLE TRUE
 )
 
-add_executable(tscope src/app/launcher.cpp)
+add_executable(tscope src/launcher/launcher.cpp)
 target_link_libraries(tscope PRIVATE Qt6::Core textscope_options)
 set_target_properties(tscope PROPERTIES WIN32_EXECUTABLE FALSE MACOSX_BUNDLE FALSE)
 if(APPLE)
@@ -151,7 +145,7 @@ endif()
 if(TEXTSCOPE_BUILD_TESTS)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
-    add_executable(launcher_fixture tests/fixtures/launcher_fixture.cpp)
+    add_executable(launcher_fixture tests/launcher/launcher_fixture.cpp)
     target_link_libraries(launcher_fixture PRIVATE Qt6::Core textscope_options)
     file(
         GLOB_RECURSE
@@ -161,15 +155,14 @@ if(TEXTSCOPE_BUILD_TESTS)
     )
     foreach(test_source IN LISTS TEST_SOURCES)
         get_filename_component(test_name "${test_source}" NAME_WE)
+        get_filename_component(test_directory "${test_source}" DIRECTORY)
+        get_filename_component(component "${test_directory}" NAME)
         if(test_name STREQUAL "performance_test" AND NOT TEXTSCOPE_BUILD_PERFORMANCE_TESTS)
             continue()
         endif()
         add_executable(${test_name} "${test_source}")
         if(test_name STREQUAL "app_test" OR test_name STREQUAL "performance_test")
-            target_sources(
-                ${test_name} PRIVATE src/app/session.cpp src/app/session.hpp
-                                     resources/resources.qrc
-            )
+            target_sources(${test_name} PRIVATE resources/resources.qrc)
         endif()
         if(test_name STREQUAL "app_test")
             add_dependencies(app_test textscope)
@@ -177,14 +170,14 @@ if(TEXTSCOPE_BUILD_TESTS)
                 app_test PRIVATE TEXTSCOPE_TEST_EXECUTABLE="$<TARGET_FILE:textscope>"
             )
         endif()
-        target_link_libraries(
-            ${test_name}
-            PRIVATE textscope_ui
-                    textscope_persistence
-                    textscope_sources
-                    Qt6::Test
-                    textscope_options
+        target_link_libraries(${test_name} PRIVATE Qt6::Test textscope_options)
+        if(NOT
+           component
+           STREQUAL
+           "launcher"
         )
+            target_link_libraries(${test_name} PRIVATE textscope_${component})
+        endif()
         if(test_name STREQUAL "core_test")
             target_link_libraries(core_test PRIVATE ${TEXTSCOPE_PCRE2_TARGET})
         endif()
@@ -237,10 +230,7 @@ if(TEXTSCOPE_BUILD_FUZZER)
     )
         message(FATAL_ERROR "The parser fuzz harness requires Clang's libFuzzer.")
     endif()
-    add_executable(
-        textscope_filter_fuzz tests/fuzz/filter_fuzz.cpp src/persistence/persistence.cpp
-                              ${CORE_SOURCES}
-    )
+    add_executable(textscope_filter_fuzz tests/core/filter_fuzz.cpp ${CORE_SOURCES})
     target_include_directories(textscope_filter_fuzz PRIVATE src)
     target_link_libraries(
         textscope_filter_fuzz
@@ -263,7 +253,7 @@ if(TEXTSCOPE_BUILD_EXAMPLE_PLUGIN)
         plugins/demo/demo.cpp
         plugins/demo/demo.json
     )
-    target_link_libraries(textscope_demo_parser PRIVATE textscope_sources textscope_options)
+    target_link_libraries(textscope_demo_parser PRIVATE textscope_plugins textscope_options)
     set_target_properties(
         textscope_demo_parser PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins"
     )
