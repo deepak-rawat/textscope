@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(
     TextScope
-    VERSION 0.1.4
+    VERSION 0.1.5
     LANGUAGES CXX
 )
 include(GNUInstallDirs)
